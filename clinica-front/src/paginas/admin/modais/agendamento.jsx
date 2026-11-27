@@ -5,7 +5,7 @@ import { useCarregar } from "../../../hooks/useCarregar";
 import { useOpcoesFisio } from "../../paciente/FisioterapiaPage";
 import { GET, POST, qs } from "../../../servicos/api";
 import { MOD } from "../../../utils/constantes";
-import { addDias, chaveDia, deChave, fmtHora, fmtQuando, hoje, isoLocal } from "../../../utils/datas";
+import { addDias, chaveDia, deChave, fmtDiaCurto, fmtHora, fmtQuando, hoje, isoLocal, segundaDaSemana } from "../../../utils/datas";
 import { primeiroNome } from "../../../utils/formatos";
 
 export function SeletorHorarioAdmin({ modalidade, pacienteId, excluirId, diaInicial, valor, onChange }) {
@@ -39,14 +39,57 @@ export function SeletorHorarioAdmin({ modalidade, pacienteId, excluirId, diaInic
   const livres = (dados.dados || []).filter((h) => !h.bloqueado && h.vagas_restantes > 0 && h.id !== excluirId && new Date(h.inicio) > new Date());
   return (
     <Field label="Horário" required hint={dados.dados && !livres.length ? "Nenhum horário livre nos próximos 45 dias. Abra horários na Agenda." : null}>
-      {dados.carregando ? <Carregando /> : (
-        <select value={valor?.horario_id || ""} onChange={(e) => { const h = livres.find((x) => x.id === e.target.value); onChange(h ? { horario_id: h.id, rotulo: fmtQuando(h.inicio) } : null); }}>
-          <option value="">Escolha…</option>
-          {livres.map((h) => <option key={h.id} value={h.id}>{fmtQuando(h.inicio)}{h.capacidade > 1 ? ` · ${h.vagas_restantes} vaga(s)` : ""}</option>)}
-        </select>
-      )}
+      {dados.carregando ? <Carregando /> : livres.length > 0 && <TabelaHorariosSemana livres={livres} valor={valor} onChange={onChange} />}
       <ErroBox erro={dados.erro} />
     </Field>
+  );
+}
+
+/** Horários livres em tabela: dias da semana nas colunas, horários nas linhas; setas mudam a semana. */
+function TabelaHorariosSemana({ livres, valor, onChange }) {
+  const primeira = segundaDaSemana(new Date(livres[0].inicio));
+  const ultima = segundaDaSemana(new Date(livres[livres.length - 1].inicio));
+  const [semana, setSemana] = useState(primeira);
+  const ini = semana.getTime(), fim = addDias(semana, 7).getTime();
+  const daSemana = livres.filter((h) => { const t = new Date(h.inicio).getTime(); return t >= ini && t < fim; });
+  const dias = [...new Set(daSemana.map((h) => chaveDia(h.inicio)))].sort();
+  const horas = [...new Set(daSemana.map((h) => fmtHora(h.inicio)))].sort();
+  const mudar = (n) => setSemana(addDias(semana, 7 * n));
+  return (
+    <div className="horarios-semana">
+      <div className="horarios-semana-nav">
+        <button type="button" className="cal-nav-btn" disabled={semana <= primeira} onClick={() => mudar(-1)} aria-label="Semana anterior">‹</button>
+        <strong>{fmtDiaCurto(semana)} a {fmtDiaCurto(addDias(semana, 6))}</strong>
+        <button type="button" className="cal-nav-btn" disabled={semana >= ultima} onClick={() => mudar(1)} aria-label="Próxima semana">›</button>
+      </div>
+      {daSemana.length === 0 ? <div className="aviso-box">Nenhum horário livre nesta semana.</div> : (
+        <div className="table-wrap fixar-tabela">
+          <table className="table">
+            <thead><tr><th>Horário</th>{dias.map((k) => <th key={k}>{fmtDiaCurto(deChave(k))}</th>)}</tr></thead>
+            <tbody>
+              {horas.map((hh) => (
+                <tr key={hh}>
+                  <td style={{ fontWeight: 600 }}>{hh}</td>
+                  {dias.map((k) => {
+                    const h = daSemana.find((x) => chaveDia(x.inicio) === k && fmtHora(x.inicio) === hh);
+                    return (
+                      <td key={k}>
+                        {h && (
+                          <button type="button" className={`turma-btn ${valor?.horario_id === h.id ? "selected" : ""}`} onClick={() => onChange({ horario_id: h.id, rotulo: fmtQuando(h.inicio) })}>
+                            <strong>{hh}</strong>{h.capacidade > 1 && <small>{h.vagas_restantes} vaga{h.vagas_restantes === 1 ? "" : "s"}</small>}
+                          </button>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {valor?.rotulo && <p style={{ fontSize: 14 }}>Escolhido: <strong>{valor.rotulo}</strong></p>}
+    </div>
   );
 }
 

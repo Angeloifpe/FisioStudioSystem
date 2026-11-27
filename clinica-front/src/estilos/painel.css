@@ -155,3 +155,8 @@
 .fixar-tabela .table th:first-child,.fixar-tabela .table td:first-child{text-align:left;}
 .fixar-tabela .turma-btn{width:100%;min-width:76px;justify-content:center;flex-direction:column;gap:0;padding:6px 8px;}
 .fixar-tabela .turma-btn small{font-size:11px;}
+
+/* Agendar pela clínica: horários livres da semana em tabela */
+.horarios-semana{display:flex;flex-direction:column;gap:10px;}
+.horarios-semana-nav{display:flex;align-items:center;gap:10px;}
+.horarios-semana-nav strong{font-size:14px;}
