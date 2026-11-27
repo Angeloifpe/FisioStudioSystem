@@ -87,8 +87,8 @@ export function AdminPacienteDetalhePage({ id }) {
             <Button size="sm" variant="outline" onClick={() => setModal("registro")}>Registrar evolução</Button>
           </div>
         </div>
-        <div className="cols">
-          <div className="col" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div className="cols ficha-cols">
+          <div className="col ficha-principal" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div className="tabs-sub" style={{ marginBottom: 0 }}>
               {[["realizadas", `Consultas realizadas (${realizadasTodas.length})`], ["faltas", `Faltas (${faltasTodas.length})`], ["evolucao", `Evolução (${d.hist.registros.length})`], ["queixa", "Queixa inicial"], ["avaliacoes", `Avaliações (${p.avaliacoes.length})`], ["situacao", "Situação"]].map(([k, t]) => (
                 <button key={k} className={aba === k ? "ativo" : ""} onClick={() => setAba(k)}>{t}</button>
@@ -156,18 +156,7 @@ export function AdminPacienteDetalhePage({ id }) {
             )}
             {aba === "situacao" && <SituacaoPaciente p={p} />}
           </div>
-          <div className="col-side" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div className="card card-sm">
-              <div className="secao-titulo" style={{ marginBottom: 10 }}><h3 style={{ fontSize: 20 }}>Dados</h3><Button size="sm" variant="text" onClick={() => setModal("editar")}>Editar</Button></div>
-              <dl className="kv">
-                <dt>E-mail</dt><dd style={{ wordBreak: "break-all" }}>{p.email}</dd>
-                <dt>Telefone</dt><dd>{fmtTel(p.telefone)}</dd>
-                <dt>CPF</dt><dd>{fmtCPF(p.cpf)}</dd>
-                <dt>Nascimento</dt><dd>{fmtDataBR(p.data_nascimento)}</dd>
-                <dt>Endereço</dt><dd>{p.endereco || "—"}</dd>
-                <dt>Sessão de fisio</dt><dd>{p.duracao_fisioterapia_min} min</dd>
-              </dl>
-            </div>
+          <div className="col-side ficha-lateral" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div className="card card-sm">
               <div className="secao-titulo" style={{ marginBottom: 10 }}>
                 <h3 style={{ fontSize: 20 }}>Horários</h3>
@@ -194,11 +183,22 @@ export function AdminPacienteDetalhePage({ id }) {
                 </div>
               )}
             </div>
-            <div className="card card-sm" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <h3 style={{ fontSize: 20, marginBottom: 4 }}>Ações</h3>
+            <div className="card card-sm ficha-acoes">
+              <h3 style={{ fontSize: 20 }}>Ações</h3>
               {p.nova_avaliacao_bloqueada && <Button variant="outline" onClick={() => setModal("liberarAvaliacao")}>Liberar nova avaliação</Button>}
               <Button variant="outline" onClick={() => setModal("situacao")}>{p.situacao === "LIBERADO" ? "Mudar situação" : "Matricular paciente"}</Button>
               <Button variant="danger-outline" onClick={() => { setConfirmaExclusao(false); setModal("excluir"); }}>Excluir paciente</Button>
+            </div>
+            <div className="card card-sm">
+              <div className="secao-titulo" style={{ marginBottom: 10 }}><h3 style={{ fontSize: 20 }}>Dados</h3><Button size="sm" variant="text" onClick={() => setModal("editar")}>Editar</Button></div>
+              <dl className="kv">
+                <dt>E-mail</dt><dd style={{ wordBreak: "break-all" }}>{p.email}</dd>
+                <dt>Telefone</dt><dd>{fmtTel(p.telefone)}</dd>
+                <dt>CPF</dt><dd>{fmtCPF(p.cpf)}</dd>
+                <dt>Nascimento</dt><dd>{fmtDataBR(p.data_nascimento)}</dd>
+                <dt>Endereço</dt><dd>{p.endereco || "—"}</dd>
+                <dt>Sessão de fisio</dt><dd>{p.duracao_fisioterapia_min} min</dd>
+              </dl>
             </div>
           </div>
         </div>
