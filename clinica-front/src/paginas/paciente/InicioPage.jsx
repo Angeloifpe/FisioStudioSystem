@@ -60,15 +60,22 @@ export function PacienteInicioPage({ query }) {
       ].filter(Boolean),
     };
     else {
+      // Matriculado(a): mostra em quê e oferece a outra modalidade
+      const mods = [me.liberado_pilates && "Pilates", me.liberado_fisioterapia && "Fisioterapia"].filter(Boolean);
       const botoes = [];
       if (me.liberado_pilates) botoes.push(<Button key="p" size="sm" onClick={() => ir("#/paciente/pilates")}>{(fixos.dados || []).length ? "Meus horários fixos de pilates" : "Escolher horários fixos de pilates"}</Button>);
       if (me.liberado_fisioterapia) botoes.push(<Button key="f" size="sm" onClick={() => ir("#/paciente/fisioterapia")}>Marcar fisioterapia</Button>);
-      avaliaveis.forEach((m) => botoes.push(<Button key={m} size="sm" variant="outline" onClick={() => irAvaliar(m)}>Avaliação de {PARA[m]}</Button>));
+      let oferta = null;
+      if (!me.liberado_fisioterapia && r.podeAvaliar("FISIOTERAPIA")) {
+        oferta = "Deseja fazer também uma avaliação de fisioterapia?";
+        botoes.push(<Button key="af" size="sm" variant="outline" onClick={() => irAvaliar("FISIOTERAPIA")}>Marcar avaliação de fisioterapia</Button>);
+      } else if (!me.liberado_pilates && r.podeExperimental) {
+        oferta = "Deseja fazer também uma aula experimental de pilates?";
+        botoes.push(<Button key="e" size="sm" variant="outline" onClick={() => ir("#/paciente/experimental")}>Marcar aula experimental de pilates</Button>);
+      }
       passo = {
-        cor: "verde", titulo: "Agende suas sessões",
-        texto: me.liberado_pilates && !(fixos.dados || []).length
-          ? "No pilates, primeiro escolha seus dias e horários fixos (até 4 turmas, em dias diferentes). As aulas da turma ficam reservadas para você."
-          : "Agende suas sessões quando quiser. Avisos e respostas da clínica chegam no sininho.",
+        cor: "verde", rotulo: "STATUS", titulo: `Matriculado(a) em ${mods.join(" e ")}`,
+        texto: oferta || "Agende suas sessões quando quiser. Avisos e respostas da clínica chegam no sininho.",
         botoes,
       };
     }
@@ -91,7 +98,7 @@ export function PacienteInicioPage({ query }) {
           {!meus.dados && meus.carregando && <div className="card"><Carregando /></div>}
           {passo && (
             <div className={`card passo-card passo-${passo.cor}`}>
-              <p className="eyebrow">PRÓXIMO PASSO</p>
+              <p className="eyebrow">{passo.rotulo || "PRÓXIMO PASSO"}</p>
               <h2 style={{ fontSize: 26, margin: "4px 0 8px" }}>{passo.titulo}</h2>
               <p className="muted">{passo.texto}</p>
               {passo.botoes && passo.botoes.length > 0 && <div className="ag-acoes" style={{ marginTop: 16 }}>{passo.botoes}</div>}
