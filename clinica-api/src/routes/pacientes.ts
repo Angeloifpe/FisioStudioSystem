@@ -45,7 +45,7 @@ pacientesRoutes.get('/:id', async (req, res) => {
 
   const [avaliacoes, mudancas, queixa] = await Promise.all([
     query(
-      `SELECT a.id, a.resultado, a.avaliacao_para, a.liberado_para, a.observacoes, a.avaliado_em, h.inicio AS data_avaliacao
+      `SELECT a.id, a.agendamento_id, a.resultado, a.avaliacao_para, a.liberado_para, a.observacoes, a.avaliado_em, h.inicio AS data_avaliacao
          FROM avaliacoes a
          JOIN agendamentos ag ON ag.id = a.agendamento_id
          JOIN horarios h ON h.id = ag.horario_id
@@ -229,7 +229,7 @@ pacientesRoutes.get('/:id/historico', async (req, res) => {
 
   const [agendamentos, registros] = await Promise.all([
     query(
-      `SELECT a.id, h.modalidade, h.inicio, h.fim, a.status, a.experimental,
+      `SELECT a.id, h.modalidade, h.inicio, h.fim, a.status, a.experimental, a.avaliacao_para,
               a.reposicao_de, a.reposicao_liberada, a.motivo_cancelamento
          FROM agendamentos a JOIN horarios h ON h.id = a.horario_id
         WHERE a.paciente_id = $1

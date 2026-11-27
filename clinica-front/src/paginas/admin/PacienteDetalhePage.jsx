@@ -52,18 +52,20 @@ export function AdminPacienteDetalhePage({ id }) {
       </label>
     </div>
   );
-  // Horários da semana: turmas fixas de pilates + dias/horários das próximas sessões de fisioterapia
+  // Horários fixos de pilates
   const agora = new Date();
-  const fisioSemana = new Map();
-  for (const a of d?.hist.agendamentos || []) {
-    if (a.modalidade !== "FISIOTERAPIA" || a.status !== "AGENDADO" || new Date(a.inicio) <= agora) continue;
-    const ini = new Date(a.inicio); const dia = ini.getDay() === 0 ? 7 : ini.getDay(); const hora = fmtHora(a.inicio);
-    fisioSemana.set(`F${dia}${hora}`, { chave: `F${dia}${hora}`, dia, hora, mod: "FISIOTERAPIA" });
-  }
-  const horariosSemana = [
-    ...(d?.fixos || []).map((f) => ({ chave: f.id, dia: f.dia_semana, hora: f.hora, mod: "PILATES", fixo: f })),
-    ...fisioSemana.values(),
-  ].sort((a, b) => a.dia - b.dia || a.hora.localeCompare(b.hora));
+  const horariosSemana = (d?.fixos || []).map((f) => ({ chave: f.id, dia: f.dia_semana, hora: f.hora, mod: "PILATES", fixo: f }))
+    .sort((a, b) => a.dia - b.dia || a.hora.localeCompare(b.hora));
+  // Primeiro atendimento de cada modalidade: aula experimental (pilates) e avaliação (fisioterapia)
+  const ags = d?.hist.agendamentos || [];
+  const avaliacaoDe = new Map((p?.avaliacoes || []).map((av) => [av.agendamento_id, av]));
+  const ehParaPilates = (a) => a.experimental || (a.modalidade === "AVALIACAO" && ["PILATES", "AMBAS"].includes(a.avaliacao_para));
+  const ehParaFisio = (a) => a.modalidade === "AVALIACAO" && ["FISIOTERAPIA", "AMBAS"].includes(a.avaliacao_para);
+  const experimentais = ags.filter(ehParaPilates);
+  const avaliacoesFisio = ags.filter(ehParaFisio);
+  const avalFisioMarcada = avaliacoesFisio.filter((a) => a.status === "AGENDADO" && new Date(a.fim) > agora).sort((x, y) => new Date(x.inicio) - new Date(y.inicio))[0];
+  const avalFisioPendente = !p?.liberado_fisioterapia && avaliacoesFisio.find((a) => a.status === "AGENDADO" && new Date(a.fim) <= agora && !avaliacaoDe.has(a.id));
+  const sessoesFisio = ags.filter((a) => a.modalidade === "FISIOTERAPIA" && a.status === "AGENDADO" && new Date(a.inicio) > agora).sort((x, y) => new Date(x.inicio) - new Date(y.inicio));
   const evolucaoDe = new Map((d?.hist.registros || []).filter((r) => r.agendamento_id).map((r) => [r.agendamento_id, r]));
 
   return (
@@ -90,7 +92,7 @@ export function AdminPacienteDetalhePage({ id }) {
         <div className="cols ficha-cols">
           <div className="col ficha-principal" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div className="tabs-sub" style={{ marginBottom: 0 }}>
-              {[["realizadas", `Consultas realizadas (${realizadasTodas.length})`], ["faltas", `Faltas (${faltasTodas.length})`], ["evolucao", `Evolução (${d.hist.registros.length})`], ["queixa", "Queixa inicial"], ["avaliacoes", `Avaliações (${p.avaliacoes.length})`], ["situacao", "Situação"]].map(([k, t]) => (
+              {[["realizadas", `Consultas realizadas (${realizadasTodas.length})`], ["faltas", `Faltas (${faltasTodas.length})`], ["evolucao", `Evolução (${d.hist.registros.length})`], ["queixa", "Queixa inicial"], experimentais.length > 0 && ["experimental", `Aula experimental de pilates (${experimentais.length})`], avaliacoesFisio.length > 0 && ["avalfisio", `Avaliação de fisioterapia (${avaliacoesFisio.length})`], ["situacao", "Situação"]].filter(Boolean).map(([k, t]) => (
                 <button key={k} className={aba === k ? "ativo" : ""} onClick={() => setAba(k)}>{t}</button>
               ))}
             </div>
@@ -141,48 +143,61 @@ export function AdminPacienteDetalhePage({ id }) {
                 {p.queixa && <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>Atualizado em {fmtDiaCurto(p.queixa.atualizado_em)}.</p>}
               </div>
             )}
-            {aba === "avaliacoes" && (
-              <div className="card">
-                {p.avaliacoes.length === 0 && <Vazio>Nenhuma avaliação concluída.</Vazio>}
-                <div className="lista-simples">
-                  {p.avaliacoes.map((av) => (
-                    <div key={av.id} style={{ padding: "12px 0" }}>
-                      <div className="ag-tags"><span style={{ fontWeight: 600 }}>{nomeAvaliacao(av.avaliacao_para)}</span><span className="muted" style={{ fontSize: 13 }}>{fmtDataBR(chaveDia(av.data_avaliacao))}</span></div>
-                      {av.observacoes && <p style={{ fontSize: 14, marginTop: 6 }}>{av.observacoes}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {aba === "experimental" && <ListaPrimeiroAtendimento lista={experimentais} avaliacaoDe={avaliacaoDe} vazio="Nenhuma aula experimental de pilates." />}
+            {aba === "avalfisio" && <ListaPrimeiroAtendimento lista={avaliacoesFisio} avaliacaoDe={avaliacaoDe} vazio="Nenhuma avaliação de fisioterapia." />}
             {aba === "situacao" && <SituacaoPaciente p={p} />}
           </div>
           <div className="col-side ficha-lateral" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div className="card card-sm">
-              <div className="secao-titulo" style={{ marginBottom: 10 }}>
-                <h3 style={{ fontSize: 20 }}>Horários</h3>
-                {(p.liberado_pilates || p.liberado_fisioterapia) && <Button size="sm" variant="text" onClick={() => setEditandoHorarios((v) => !v)}>{editandoHorarios ? "Concluir" : "Editar"}</Button>}
+            {!p.liberado_pilates && !p.liberado_fisioterapia && !avalFisioMarcada && !avalFisioPendente && (
+              <div className="card card-sm">
+                <h3 style={{ fontSize: 20, marginBottom: 8 }}>Horários</h3>
+                <p className="muted" style={{ fontSize: 14 }}>Paciente ainda não matriculado.</p>
               </div>
-              {!p.liberado_pilates && !p.liberado_fisioterapia && <p className="muted" style={{ fontSize: 14 }}>Paciente ainda não matriculado.</p>}
-              {(p.liberado_pilates || p.liberado_fisioterapia) && horariosSemana.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Nenhum horário na semana.</p>}
-              <div className="lista-simples">
-                {horariosSemana.map((h) => (
-                  <div key={h.chave} className="list-row">
-                    <span style={{ flex: 1, fontSize: 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <strong>{DIA_SEMANA_API[h.dia]} às {h.hora}</strong>
-                      <Chip color={h.mod === "PILATES" ? "roxo" : "azul"}>{h.mod === "PILATES" ? "Pilates" : "Fisioterapia"}</Chip>
-                    </span>
-                    {editandoHorarios && h.fixo && <Button size="sm" variant="text" onClick={() => setModal({ desfazer: h.fixo })}>Remover</Button>}
-                  </div>
-                ))}
-              </div>
-              {editandoHorarios && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-                  {p.liberado_pilates && d.fixos.length < LIMITE_PILATES_SEMANA && <Button size="sm" variant="outline" onClick={() => setModal("fixar")}>+ Turma de pilates</Button>}
-                  {p.liberado_fisioterapia && <Button size="sm" variant="outline" onClick={() => setModal("agendar")}>+ Sessão de fisioterapia</Button>}
-                  <p className="muted" style={{ fontSize: 12 }}>Pilates: turmas fixas (até {LIMITE_PILATES_SEMANA} por semana). Fisioterapia: dias e horários das próximas sessões marcadas.</p>
+            )}
+            {p.liberado_pilates && (
+              <div className="card card-sm">
+                <div className="secao-titulo" style={{ marginBottom: 10 }}>
+                  <h3 style={{ fontSize: 20 }}>Horários fixos de pilates</h3>
+                  <Button size="sm" variant="text" onClick={() => setEditandoHorarios((v) => !v)}>{editandoHorarios ? "Concluir" : "Editar"}</Button>
                 </div>
-              )}
-            </div>
+                {horariosSemana.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Nenhuma turma fixa.</p>}
+                <div className="lista-simples">
+                  {horariosSemana.map((h) => (
+                    <div key={h.chave} className="list-row">
+                      <span style={{ flex: 1, fontSize: 14 }}><strong>{DIA_SEMANA_API[h.dia]} às {h.hora}</strong></span>
+                      {editandoHorarios && h.fixo && <Button size="sm" variant="text" onClick={() => setModal({ desfazer: h.fixo })}>Remover</Button>}
+                    </div>
+                  ))}
+                </div>
+                {editandoHorarios && d.fixos.length < LIMITE_PILATES_SEMANA && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+                    <Button size="sm" variant="outline" onClick={() => setModal("fixar")}>+ Turma de pilates</Button>
+                    <p className="muted" style={{ fontSize: 12 }}>Até {LIMITE_PILATES_SEMANA} turmas fixas por semana, em dias diferentes.</p>
+                  </div>
+                )}
+              </div>
+            )}
+            {p.liberado_fisioterapia ? (
+              <div className="card card-sm">
+                <div className="secao-titulo" style={{ marginBottom: 10 }}><h3 style={{ fontSize: 20 }}>Horários de fisioterapia</h3></div>
+                {sessoesFisio.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Nenhuma sessão marcada.</p>}
+                <div className="lista-simples">
+                  {sessoesFisio.slice(0, 6).map((a) => (
+                    <div key={a.id} className="list-row"><span style={{ flex: 1, fontSize: 14 }}><strong>{fmtDiaCurto(a.inicio)}</strong> às {fmtHora(a.inicio)}</span></div>
+                  ))}
+                </div>
+                <Button size="sm" variant="outline" style={{ marginTop: 10 }} onClick={() => setModal("agendar")}>+ Sessão de fisioterapia</Button>
+              </div>
+            ) : (avalFisioMarcada || avalFisioPendente) ? (
+              <div className="card card-sm">
+                <div className="secao-titulo" style={{ marginBottom: 10 }}><h3 style={{ fontSize: 20 }}>Avaliação de fisioterapia</h3></div>
+                <div className="list-row" style={{ flexWrap: "wrap" }}>
+                  <span style={{ flex: 1, fontSize: 14 }}><strong>{fmtDiaCurto((avalFisioMarcada || avalFisioPendente).inicio)}</strong> às {fmtHora((avalFisioMarcada || avalFisioPendente).inicio)}</span>
+                  <ChipPrimeiro a={avalFisioMarcada || avalFisioPendente} av={avaliacaoDe.get((avalFisioMarcada || avalFisioPendente).id)} />
+                </div>
+                <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>Depois da avaliação, matricule o paciente na fisioterapia para marcar as sessões.</p>
+              </div>
+            ) : null}
             <div className="card card-sm ficha-acoes">
               <h3 style={{ fontSize: 20 }}>Ações</h3>
               {p.nova_avaliacao_bloqueada && <Button variant="outline" onClick={() => setModal("liberarAvaliacao")}>Liberar nova avaliação</Button>}
@@ -292,6 +307,41 @@ export function ListaRegistros({ registros, onEditar }) {
           {onEditar && <Button size="sm" variant="text" onClick={() => onEditar(r)}>Editar</Button>}
         </div>
       ))}
+    </div>
+  );
+}
+
+// Situação do primeiro atendimento (aula experimental ou avaliação); "Não realizada" fica sinalizada
+function situacaoPrimeiro(a, av) {
+  if (a.status === "CANCELADO") return ["Cancelada", "cinza"];
+  if (a.status === "FALTA") return ["Faltou", "vermelho"];
+  if (av || a.status === "REALIZADO") return ["Realizada", "verde"];
+  if (new Date(a.fim) > new Date()) return ["Agendada", "azul"];
+  return ["Não realizada", "vermelho"];
+}
+
+function ChipPrimeiro({ a, av }) {
+  const [t, cor] = situacaoPrimeiro(a, av);
+  return <Chip color={cor}>{t}</Chip>;
+}
+
+function ListaPrimeiroAtendimento({ lista, avaliacaoDe, vazio }) {
+  const ordenada = [...lista].sort((x, y) => new Date(y.inicio) - new Date(x.inicio));
+  return (
+    <div className="card">
+      {ordenada.length === 0 && <Vazio>{vazio}</Vazio>}
+      {ordenada.map((a) => {
+        const av = avaliacaoDe.get(a.id);
+        return (
+          <div key={a.id} className="ag-item">
+            <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDataBR(chaveDia(a.inicio))}</div></div>
+            <div className="ag-info">
+              <div className="ag-tags"><span style={{ fontWeight: 600 }}>{a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para)}</span><ChipPrimeiro a={a} av={av} /></div>
+              {av?.observacoes && <p style={{ fontSize: 14, marginTop: 6 }}>{av.observacoes}</p>}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
