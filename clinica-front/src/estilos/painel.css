@@ -48,3 +48,8 @@
   :where(.alt-1000) .card.atend-card{max-height:calc(var(--tela-h) - 250px);}
   .atend-card .atend-cab{position:sticky;top:0;z-index:2;background:#fff;padding-top:18px;}
 }
+
+/* Painel sem atendimentos: mensagem no centro do card */
+.painel-vazio{display:flex;align-items:center;justify-content:center;min-height:180px;}
+.painel-vazio .empty-state{padding:20px;}
+@media (min-width:901px){ .painel-vazio{min-height:calc(var(--tela-h) - 470px);} }

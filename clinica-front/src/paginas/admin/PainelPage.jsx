@@ -55,8 +55,8 @@ export function AdminPainelPage() {
         </div>
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <div className="secao-titulo"><h3>Atendimentos de hoje</h3><a className="btn-text" href="#/admin/atendimentos">Abrir atendimentos</a></div>
-          {porHorario.length === 0 && <Vazio>Nenhum atendimento hoje.</Vazio>}
-          <div className="tabela-horarios">
+          {porHorario.length === 0 && <div className="painel-vazio"><Vazio>Nenhum atendimento hoje.</Vazio></div>}
+          {porHorario.length > 0 && <div className="tabela-horarios">
             {porHorario.map((g) => (
               <div key={g.hora} className="hora-grupo">
                 <div className="hora-rotulo">{g.hora}<span className="muted">até {g.fim}</span></div>
@@ -71,7 +71,7 @@ export function AdminPainelPage() {
                 </div>
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       </>}
       <NovoHorarioModal open={novoHorario} onClose={(r, ok) => { setNovoHorario(false); if (ok) dados.recarregar(); }} />
