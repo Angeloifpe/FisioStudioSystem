@@ -30,12 +30,15 @@ export function EditarPacienteModal({ p, onClose }) {
 export function SituacaoModal({ p, onClose }) {
   const matriculado = p.situacao === "LIBERADO";
   // Alta e interrupção só valem para quem está matriculado
-  const opcoes = matriculado ? [["LIBERADO", "Matriculado (mudar modalidades)"], ["ALTA", "Alta"], ["INTERROMPIDO", "Interrompido"]] : [["LIBERADO", "Matriculado"]];
-  const [situacao, setSituacao] = useState(matriculado ? "ALTA" : "LIBERADO");
+  const opcoes = matriculado ? [["LIBERADO", "Matriculado"], ["ALTA", "Alta"], ["INTERROMPIDO", "Interrompido"]] : [["LIBERADO", "Matriculado"]];
+  // Começa na situação de hoje (quem está matriculado já aparece como Matriculado)
+  const [situacao, setSituacao] = useState("LIBERADO");
   const [mod, setMod] = useState({ pilates: p.liberado_pilates || !matriculado, fisioterapia: p.liberado_fisioterapia });
   const [motivo, setMotivo] = useState("");
   const avisos = {
-    LIBERADO: "Matricula o paciente nas modalidades marcadas, sem precisar de avaliação pelo sistema. Ele passa a poder agendar.",
+    LIBERADO: matriculado
+      ? "O paciente já está matriculado. Marque ou desmarque as modalidades para atualizar a matrícula."
+      : "Matricula o paciente nas modalidades marcadas, sem precisar de avaliação pelo sistema. Ele passa a poder agendar.",
     ALTA: "Dá alta: cancela os agendamentos futuros e encerra os horários fixos de pilates.",
     INTERROMPIDO: "Interrompe o tratamento: cancela os agendamentos futuros e encerra os horários fixos.",
   };

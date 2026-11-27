@@ -100,19 +100,7 @@ export function AdminPacienteDetalhePage({ id }) {
                 </div>
               </div>
             )}
-            {aba === "situacao" && (
-              <div className="card">
-                {p.mudancas_situacao.length === 0 && <Vazio>Nenhuma mudança de situação.</Vazio>}
-                <div className="lista-simples">
-                  {p.mudancas_situacao.map((m, i) => (
-                    <div key={i} style={{ padding: "12px 0", fontSize: 14 }}>
-                      <div className="ag-tags"><SituacaoChip situacao={m.situacao_anterior} /> → <SituacaoChip situacao={m.situacao_nova} /><span className="muted">{fmtDataBR(chaveDia(m.alterado_em))}</span></div>
-                      {m.motivo && <p style={{ marginTop: 6 }}>{m.motivo}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {aba === "situacao" && <SituacaoPaciente p={p} />}
           </div>
           <div className="col-side" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div className="card card-sm">
@@ -171,6 +159,56 @@ export function AdminPacienteDetalhePage({ id }) {
         )}
       </>}
     </AdminShell>
+  );
+}
+
+/**
+ * Situação atual do paciente e o histórico: cadastro, avaliações (que matriculam
+ * ou não) e as mudanças feitas pela clínica (matrícula direta, alta, interrupção).
+ */
+function SituacaoPaciente({ p }) {
+  const eventos = [
+    { quando: p.criado_em, titulo: "Cadastro", para: "AGUARDANDO_AVALIACAO" },
+    ...p.avaliacoes.map((av) => ({
+      quando: av.data_avaliacao,
+      titulo: `Avaliação de ${PARA[av.avaliacao_para] || "—"}`,
+      para: av.resultado === "LIBERADO" ? "LIBERADO" : "NAO_LIBERADO",
+      texto: av.observacoes,
+    })),
+    ...p.mudancas_situacao.map((m) => ({
+      quando: m.alterado_em,
+      titulo: m.situacao_nova === "LIBERADO" ? "Matrícula pela clínica" : "Mudança pela clínica",
+      de: m.situacao_anterior,
+      para: m.situacao_nova,
+      texto: m.motivo,
+    })),
+  ].sort((a, b) => new Date(b.quando) - new Date(a.quando));
+  const desde = eventos.find((e) => e.para === p.situacao)?.quando;
+  const modalidades = [p.liberado_pilates && "Pilates", p.liberado_fisioterapia && "Fisioterapia"].filter(Boolean);
+  return (
+    <div className="card">
+      <div className="secao-titulo"><h3>Situação atual</h3></div>
+      <div className="ag-tags" style={{ marginBottom: 6 }}>
+        <SituacaoChip situacao={p.situacao} />
+        {p.situacao === "LIBERADO" && modalidades.map((m) => <Chip key={m} color={m === "Pilates" ? "roxo" : "azul"}>{m}</Chip>)}
+      </div>
+      {desde && <p className="muted" style={{ fontSize: 14 }}>Desde {fmtDataBR(chaveDia(desde))}</p>}
+
+      <h3 style={{ fontSize: 18, margin: "22px 0 4px" }}>Histórico</h3>
+      <div className="lista-simples">
+        {eventos.map((e, i) => (
+          <div key={i} style={{ padding: "12px 0", fontSize: 14 }}>
+            <div className="ag-tags">
+              <span style={{ fontWeight: 600, minWidth: 90 }}>{fmtDataBR(chaveDia(e.quando))}</span>
+              <span>{e.titulo}</span>
+              {e.de && <><SituacaoChip situacao={e.de} /> →</>}
+              <SituacaoChip situacao={e.para} />
+            </div>
+            {e.texto && <p className="muted" style={{ marginTop: 6 }}>{e.texto}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
