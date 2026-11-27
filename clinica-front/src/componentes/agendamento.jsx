@@ -81,13 +81,13 @@ export function Resumo({ linhas }) {
 
 /** Seletor de dia (anterior/próximo/hoje) usado na agenda e nos atendimentos */
 
-export function SeletorDia({ dia, onMudar, passo = 1, rotulo }) {
+export function SeletorDia({ dia, onMudar, passo = 1, rotulo, textoHoje = passo === 7 ? "Esta semana" : "Hoje" }) {
   return (
     <div className="seletor-dia">
       <button className="cal-nav-btn" onClick={() => onMudar(addDias(deChave(dia), -passo))} aria-label="Anterior">‹</button>
       <input type="date" value={dia} onChange={(e) => e.target.value && onMudar(deChave(e.target.value))} />
       <button className="cal-nav-btn" onClick={() => onMudar(addDias(deChave(dia), passo))} aria-label="Próximo">›</button>
-      <button className="btn btn-outline btn-sm" onClick={() => onMudar(new Date())}>Hoje</button>
+      <button className="btn btn-outline btn-sm" onClick={() => onMudar(new Date())}>{textoHoje}</button>
       {rotulo && <span className="muted" style={{ fontSize: 14 }}>{rotulo}</span>}
     </div>
   );
