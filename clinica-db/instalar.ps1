@@ -296,6 +296,15 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 025 já aplicada.'
   }
+
+  $tem026 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.tables WHERE table_name = 'cancelamentos_dia'"
+  if ($tem026 -ne '1') {
+    Write-Host 'Aplicando atualização 026_desfazer_cancelamento_do_dia.sql (desfazer o Cancelar o dia)...'
+    Executar 'atualização 026' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '026_desfazer_cancelamento_do_dia.sql') }
+  }
+  else {
+    Write-Host 'Atualização 026 já aplicada.'
+  }
 }
 
 # 3. Cria o banco

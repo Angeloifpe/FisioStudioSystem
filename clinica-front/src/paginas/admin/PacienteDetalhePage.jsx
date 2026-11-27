@@ -99,14 +99,15 @@ export function AdminPacienteDetalhePage({ id }) {
                 {filtros}
                 {realizadas.length === 0 && vazioFiltro("Nenhuma consulta realizada ainda.")}
                 {realizadas.map((a) => {
-                  const ev = evolucaoDe.get(a.id);
+                  // Avaliação já tem o próprio registro (aba Avaliações): conta como registrada
+                  const ev = evolucaoDe.get(a.id) || (a.modalidade === "AVALIACAO" && p.avaliacoes.length > 0);
                   return (
                     <div key={a.id} className="ag-item">
                       <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDataBR(chaveDia(a.inicio))}</div></div>
                       <div className="ag-info">
                         <div className="ag-tags"><ModChip mod={a.modalidade} experimental={a.experimental} />{a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}<StatusChip status={a.status} />{!ev && <Chip color="amarelo">Sem evolução</Chip>}</div>
                       </div>
-                      <Button size="sm" variant="text" onClick={() => setModal(ev ? { editar: ev } : { registrarDe: a })}>Registrar evolução</Button>
+                      {!ev && <Button size="sm" variant="text" onClick={() => setModal({ registrarDe: a })}>Registrar evolução</Button>}
                     </div>
                   );
                 })}

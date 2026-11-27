@@ -54,3 +54,4 @@
 /* Cabeçalho do dia: "Cancelar o dia" ao lado de "Ver atendimentos" */
 .dia-ver{display:inline-flex;gap:16px;align-items:center;}
 .dia-cancelar{color:#c24b4b!important;}
+.dia-desfazer{color:var(--primaria)!important;font-weight:700;}

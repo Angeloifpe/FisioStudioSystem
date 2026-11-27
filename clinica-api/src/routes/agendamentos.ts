@@ -459,6 +459,11 @@ agendamentosRoutes.post('/cancelar-em-lote', somente('ADMIN'), async (req, res) 
       if (horarioIds.length === 0) throw new ErroHttp(404, 'Não há horários abertos neste dia');
     }
 
+    // Horários que este cancelamento vai bloquear (os já bloqueados ficam como estavam ao desfazer)
+    const aBloquear = dados.bloquear_horarios
+      ? (await c.query(`SELECT id FROM horarios WHERE id = ANY ($1::uuid[]) AND NOT bloqueado`, [horarioIds])).rows.map((h) => h.id as string)
+      : [];
+
     const cancelados = await c.query(
       `SELECT x.agendamento_id, x.paciente_id, p.nome_completo, h.modalidade, h.inicio
          FROM fn_cancelar_horarios($1::uuid[], $2, $3, $4, $5) x
@@ -468,7 +473,18 @@ agendamentosRoutes.post('/cancelar-em-lote', somente('ADMIN'), async (req, res) 
       [horarioIds, usuarioDe(req).id, dados.motivo, dados.liberar_remarcacao, dados.bloquear_horarios],
     );
 
+    // Registro para poder desfazer depois (migração 026)
+    const registro = await c.query(
+      `INSERT INTO cancelamentos_dia (data, motivo, agendamento_ids, horarios_bloqueados, criado_por)
+       SELECT COALESCE($1::date, (SELECT (min(inicio) AT TIME ZONE $6)::date FROM horarios WHERE id = ANY ($7::uuid[]))),
+              trim($2), $3::uuid[], $4::uuid[], $5
+       RETURNING id`,
+      [dados.data ?? null, dados.motivo, cancelados.rows.map((a) => a.agendamento_id), aBloquear, usuarioDe(req).id,
+        config.timezone, horarioIds],
+    );
+
     return {
+      cancelamento_id: registro.rows[0].id,
       horarios_afetados: horarioIds.length,
       horarios_bloqueados: dados.bloquear_horarios,
       remarcacao_liberada: dados.liberar_remarcacao,
@@ -477,6 +493,28 @@ agendamentosRoutes.post('/cancelar-em-lote', somente('ADMIN'), async (req, res) 
     };
   });
   res.json(resultado);
+});
+
+/** Cancelamentos de dia feitos pela clínica num período (os ainda não desfeitos), para a Agenda. */
+agendamentosRoutes.get('/cancelamentos-dia', somente('ADMIN'), async (req, res) => {
+  const { de, ate } = z.object({
+    de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use AAAA-MM-DD'),
+    ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use AAAA-MM-DD'),
+  }).parse(req.query);
+  res.json(await query(
+    `SELECT id, to_char(data, 'YYYY-MM-DD') AS data, motivo, cardinality(agendamento_ids) AS agendamentos, criado_em
+       FROM cancelamentos_dia
+      WHERE desfeito_em IS NULL AND data BETWEEN $1::date AND $2::date
+      ORDER BY data, criado_em DESC`,
+    [de, ate],
+  ));
+});
+
+/** Desfaz um "Cancelar o dia": agendamentos voltam, horários são desbloqueados e os pacientes avisados. */
+agendamentosRoutes.post('/cancelamentos-dia/:id/desfazer', somente('ADMIN'), async (req, res) => {
+  const id = z.string().uuid().parse(req.params.id);
+  const r = await transacao((c) => c.query('SELECT * FROM fn_desfazer_cancelamento_dia($1, $2)', [id, usuarioDe(req).id]));
+  res.json(r.rows[0]);
 });
 
 /**
