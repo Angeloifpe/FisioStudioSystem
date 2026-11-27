@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../config';
 import { query, queryOne, transacao } from '../db';
 import { ErroHttp, naoEncontrado } from '../erros';
 import { autenticar, somente, usuarioDe } from '../middlewares/auth';
@@ -162,7 +163,7 @@ pilatesRoutes.put('/grade', somente('ADMIN'), async (req, res) => {
     }
   }
 
-  await transacao(async (c) => {
+  const removidas = await transacao(async (c) => {
     await c.query('DELETE FROM pilates_grade');
     // Sem capacidade informada: a padrão da clínica
     await c.query(
@@ -172,8 +173,36 @@ pilatesRoutes.put('/grade', somente('ADMIN'), async (req, res) => {
       [aulas.map((a) => a.dia_semana), aulas.map((a) => a.inicio), aulas.map((a) => a.fim),
         aulas.map((a) => a.capacidade ?? null)],
     );
+    // Aulas futuras que saíram da grade e não têm nenhum agendamento: saem da agenda.
+    // As que têm alunos continuam (a clínica decide pela Agenda).
+    const r = await c.query(
+      `DELETE FROM horarios h
+        WHERE h.modalidade = 'PILATES' AND h.inicio > now()
+          AND NOT EXISTS (SELECT 1 FROM pilates_grade g
+                           WHERE g.dia_semana = fn_dia_semana(h.inicio) AND g.inicio = fn_hora_local(h.inicio))
+          AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = h.id)`,
+    );
+    return r.rowCount ?? 0;
   });
-  res.json({ mensagem: 'Grade de pilates atualizada', aulas });
+  res.json({ mensagem: 'Grade de pilates atualizada', aulas, aulas_vazias_removidas: removidas });
+});
+
+/**
+ * Abre as aulas de UM horário da grade que acabou de ser adicionado, de hoje até
+ * a data da última aula de pilates já aberta (ou 60 dias, se não houver nenhuma).
+ * Assim o horário novo acompanha o resto da agenda, sem abrir semanas a mais.
+ */
+pilatesRoutes.post('/grade/abrir-horario', somente('ADMIN'), async (req, res) => {
+  const { dia_semana, inicio } = z.object({ dia_semana: z.number().int().min(1).max(5), inicio: hora }).parse(req.body);
+  const r = await queryOne<{ n: number; ate: string }>(
+    `WITH lim AS (
+       SELECT LEAST(COALESCE(max((h.inicio AT TIME ZONE $3)::date), current_date + 60), current_date + 120) AS ate
+         FROM horarios h WHERE h.modalidade = 'PILATES' AND h.inicio > now()
+     )
+     SELECT fn_abrir_aulas_pilates_horario($1::smallint, $2::time, current_date, lim.ate) AS n, lim.ate::text AS ate FROM lim`,
+    [dia_semana, inicio, config.timezone],
+  );
+  res.status(201).json({ aulas_abertas: r?.n ?? 0, ate: r?.ate });
 });
 
 /** Cliente abre de uma vez todas as aulas da grade num período (pula feriados e o que já existe). */

@@ -4,7 +4,7 @@ import { Button, Carregando, Chip, ErroBox, Field, InfoBadge } from "../../../co
 import { useApp } from "../../../componentes/contexto";
 import { useCarregar } from "../../../hooks/useCarregar";
 
-import { DEL, GET, PATCH, POST } from "../../../servicos/api";
+import { DEL, GET, PATCH, POST, PUT } from "../../../servicos/api";
 import { MOD } from "../../../utils/constantes";
 import { addDias, chaveDia, deChave, fmtDataBR, fmtQuando, hoje, isoLocal } from "../../../utils/datas";
 
@@ -110,32 +110,120 @@ export function FeriadosModal({ onClose }) {
   );
 }
 
+/** Funcionamento e grade: horários das aulas de pilates de cada dia, com adicionar e retirar. */
 export function FuncionamentoModal({ onClose }) {
-  const d = useCarregar(async () => { const [func, grade] = await Promise.all([GET("/horarios/funcionamento"), GET("/pilates/grade")]); return { func, grade }; }, []);
-  // Uma linha por dia: horário de funcionamento + aulas de pilates da grade
+  const { toast } = useApp();
+  const d = useCarregar(async () => {
+    const [func, grade, fixos] = await Promise.all([GET("/horarios/funcionamento"), GET("/pilates/grade"), GET("/pilates/turmas/alunos-fixos")]);
+    return { func, grade, fixos };
+  }, []);
+  const [adicionando, setAdicionando] = useState(null); // dia_semana
+  const [novaHora, setNovaHora] = useState("");
+  const [retirar, setRetirar] = useState(null); // { dia, aula, fixos }
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState(null);
+
   const dias = d.dados
     ? d.dados.func.filter((x) => x.dia_semana <= 5 || x.aberto).map((x) => ({ ...x, aulas: d.dados.grade.find((g) => g.dia_semana === x.dia_semana)?.aulas || [] }))
     : [];
+  const gradeAtual = () => d.dados.grade.flatMap((g) => g.aulas.map((a) => ({ dia_semana: g.dia_semana, inicio: a.inicio, fim: a.fim, capacidade: a.capacidade })));
+  const somaMin = (h, min) => { const [hh, mm] = h.split(":").map(Number); const t = Math.min(hh * 60 + mm + min, 23 * 60 + 59); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+
+  async function salvar(lista, abrirAulas) {
+    setSalvando(true); setErro(null);
+    try {
+      const r = await PUT("/pilates/grade", lista);
+      let abertas = 0;
+      // Só o horário novo ganha aulas na agenda (até onde as outras aulas já estão abertas)
+      if (abrirAulas) abertas = (await POST("/pilates/grade/abrir-horario", abrirAulas)).aulas_abertas;
+      return { ...r, abertas };
+    } finally { setSalvando(false); }
+  }
+
+  async function adicionar(dia) {
+    const doDia = dias.find((x) => x.dia_semana === dia);
+    if (!/^\d{2}:\d{2}$/.test(novaHora)) { setErro(new Error("Escolha o horário")); return; }
+    const fimAula = somaMin(novaHora, 60);
+    if (!doDia.faixas.some((f) => novaHora >= f.abre && fimAula <= f.fecha)) {
+      setErro(new Error(`${novaHora} fica fora do funcionamento de ${doDia.dia} (${doDia.aberto ? doDia.faixas.map((f) => `${f.abre} às ${f.fecha}`).join(" e ") : "fechado"}). A aula dura 1 hora.`));
+      return;
+    }
+    if (doDia.aulas.some((a) => a.inicio === novaHora)) { setErro(new Error(`${doDia.dia} já tem aula às ${novaHora}`)); return; }
+    try {
+      const r = await salvar([...gradeAtual(), { dia_semana: dia, inicio: novaHora, fim: fimAula }], { dia_semana: dia, inicio: novaHora });
+      toast(r.abertas
+        ? `Horário ${novaHora} adicionado na ${doDia.dia}. ${r.abertas} aula(s) aberta(s) na agenda.`
+        : `Horário ${novaHora} adicionado na ${doDia.dia}, mas nenhuma aula foi aberta: nas próximas semanas esse horário já está ocupado por outro atendimento na agenda (ou é feriado).`, !r.abertas);
+      setAdicionando(null); setNovaHora(""); d.recarregar();
+    } catch (x) { setErro(x); }
+  }
+
+  async function confirmarRetirada() {
+    const { dia, aula } = retirar;
+    try {
+      const lista = gradeAtual().filter((a) => !(a.dia_semana === dia.dia_semana && a.inicio === aula.inicio));
+      const r = await salvar(lista, false);
+      toast(`Horário ${aula.inicio} retirado da ${dia.dia}.${r.aulas_vazias_removidas ? ` ${r.aulas_vazias_removidas} aula(s) sem alunos saíram da agenda.` : ""}`);
+      setRetirar(null); d.recarregar();
+    } catch (x) { setErro(x); }
+  }
+
   return (
-    <Modal open onClose={onClose} title="Funcionamento e grade da clínica" subtitle="Horário de atendimento e aulas de pilates de cada dia da semana." wide>
-      {d.carregando && <Carregando />}
-      <ErroBox erro={d.erro} />
+    <Modal open onClose={onClose} title="Funcionamento e grade da clínica" subtitle="Horário de atendimento e horários das aulas de pilates de cada dia da semana." wide>
+      {d.carregando && !d.dados && <Carregando />}
+      <ErroBox erro={d.erro || erro} />
       {d.dados && (
         <div className="table-wrap">
           <table className="table tabela-funcionamento">
-            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Aulas de pilates</th></tr></thead>
+            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Horários</th></tr></thead>
             <tbody>
               {dias.map((x) => (
                 <tr key={x.dia_semana}>
                   <td data-label="Dia" style={{ fontWeight: 600, textTransform: "capitalize" }}>{x.dia}</td>
                   <td data-label="Funcionamento">{x.aberto ? x.faixas.map((f) => <div key={f.abre}>{f.abre} às {f.fecha}</div>) : <Chip color="cinza">Fechado</Chip>}</td>
-                  <td data-label="Aulas de pilates">
-                    {x.aulas.length ? <div className="ag-tags">{x.aulas.map((a) => <Chip key={a.inicio} color="roxo">{a.inicio}</Chip>)}</div> : <span className="muted">Sem aulas</span>}
+                  <td data-label="Horários">
+                    <div className="ag-tags grade-horarios">
+                      {x.aulas.map((a) => (
+                        <span key={a.inicio} className="chip chip-roxo grade-chip">
+                          {a.inicio}
+                          <button type="button" aria-label={`Retirar ${a.inicio} de ${x.dia}`} title="Retirar horário" disabled={salvando}
+                            onClick={() => { setErro(null); setAdicionando(null); setRetirar({ dia: x, aula: a, fixos: d.dados.fixos.filter((f) => f.dia_semana === x.dia_semana && f.hora === a.inicio) }); }}>×</button>
+                        </span>
+                      ))}
+                      {!x.aulas.length && adicionando !== x.dia_semana && <span className="muted">Sem horários</span>}
+                      {x.aberto && adicionando !== x.dia_semana && (
+                        <button type="button" className="chip grade-add" onClick={() => { setErro(null); setRetirar(null); setNovaHora(""); setAdicionando(x.dia_semana); }}>+ Adicionar</button>
+                      )}
+                      {adicionando === x.dia_semana && (
+                        <span className="grade-nova">
+                          <input type="time" step="600" value={novaHora} onChange={(e) => setNovaHora(e.target.value)} aria-label={`Novo horário de ${x.dia}`} autoFocus />
+                          <Button size="sm" carregando={salvando} onClick={() => adicionar(x.dia_semana)}>Adicionar</Button>
+                          <Button size="sm" variant="text" onClick={() => { setAdicionando(null); setErro(null); }}>Voltar</Button>
+                        </span>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {retirar && (
+        <div className="aviso-box grade-confirma">
+          <div style={{ flex: 1 }}>
+            <strong>Retirar o horário {retirar.aula.inicio} de {retirar.dia.dia}?</strong>
+            <p style={{ marginTop: 4 }}>
+              Novas aulas deixam de ser abertas nesse horário e as aulas futuras sem alunos saem da agenda.
+              {retirar.fixos.length > 0
+                ? ` ${retirar.fixos.length} aluno(s) têm turma fixa nesse horário (${retirar.fixos.map((f) => f.nome_completo).join(", ")}): as aulas já marcadas continuam até você mudar a turma deles.`
+                : " Ninguém tem turma fixa nesse horário."}
+            </p>
+          </div>
+          <div className="modal-acoes" style={{ marginTop: 0 }}>
+            <Button size="sm" variant="outline" onClick={() => setRetirar(null)}>Voltar</Button>
+            <Button size="sm" variant="danger" carregando={salvando} onClick={confirmarRetirada}>Retirar horário</Button>
+          </div>
         </div>
       )}
     </Modal>
