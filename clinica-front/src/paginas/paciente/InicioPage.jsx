@@ -4,6 +4,7 @@ import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../compone
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AcoesAtendimentoPaciente, ItemAtendimento } from "./ItemAtendimento";
+import { HorariosFixosCard } from "./HorariosFixosCard";
 import { PacienteShell, PassosPaciente, chipPaciente } from "./PacienteShell";
 import { regrasPaciente, textoPrazo } from "./regras";
 import { GET, POST } from "../../servicos/api";
@@ -139,19 +140,16 @@ export function PacienteInicioPage({ query }) {
             </div>
           )}
         </div>
-        <div className="card col-side lateral-info" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <h3 style={{ fontSize: 22 }}>Como funciona</h3>
-          <PassosPaciente atual={passoAtual} />
-          {me?.queixa_registrada && !r.encerrado && <a className="btn-text" href="#/paciente/queixa" style={{ alignSelf: "flex-start" }}>Ver ou editar minha queixa</a>}
-          {me?.liberado_pilates && (
-            <div>
-              <p className="eyebrow" style={{ marginBottom: 8 }}>SEUS HORÁRIOS FIXOS DE PILATES</p>
-              {(fixos.dados || []).length === 0 ? <p className="muted" style={{ fontSize: 14 }}>Nenhum ainda.</p> :
-                fixos.dados.map((f) => <p key={f.id} style={{ fontSize: 14, fontWeight: 600 }}>{DIA_SEMANA_API[f.dia_semana]} às {f.hora} <span className="muted" style={{ fontWeight: 400 }}>· {f.aulas_reservadas} aulas reservadas</span></p>)}
-            </div>
-          )}
-          <div className="aviso-vermelho"><Icon.Alert /> <span>Avisando a falta com {textoPrazo(cfg.dados?.antecedencia_aviso_falta_min ?? 1440)} de antecedência, você ganha direito de remarcar e não paga pela consulta perdida.</span></div>
-        </div>
+        {me?.liberado_pilates ? (
+          <HorariosFixosCard fixos={fixos.dados} carregando={fixos.carregando} onMudou={recarregar} />
+        ) : (
+          <div className="card col-side lateral-info" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <h3 style={{ fontSize: 22 }}>Como funciona</h3>
+            <PassosPaciente atual={passoAtual} />
+            {me?.queixa_registrada && !r.encerrado && <a className="btn-text" href="#/paciente/queixa" style={{ alignSelf: "flex-start" }}>Ver ou editar minha queixa</a>}
+            <div className="aviso-vermelho"><Icon.Alert /> <span>Avisando a falta com {textoPrazo(cfg.dados?.antecedencia_aviso_falta_min ?? 1440)} de antecedência, você ganha direito de remarcar e não paga pela consulta perdida.</span></div>
+          </div>
+        )}
       </div>
     </PacienteShell>
   );

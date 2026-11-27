@@ -131,3 +131,13 @@
   .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 230px);min-height:360px;overflow-y:auto;}
   :where(.alt-1000) .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 200px);}
 }
+
+/* Início: card dos horários fixos de pilates */
+.fixos-card{display:flex;flex-direction:column;gap:16px;}
+.fixos-lista{display:flex;flex-direction:column;}
+.fixo-linha{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--borda,#efe3ea);}
+.fixo-linha:first-child{border-top:none;padding-top:0;}
+.fixo-linha strong{display:block;font-size:15px;}
+.fixo-linha small{display:block;font-size:13px;}
+.fixo-dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;}
+.fixo-dias .turma-btn{justify-content:center;}

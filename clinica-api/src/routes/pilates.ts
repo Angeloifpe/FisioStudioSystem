@@ -86,6 +86,35 @@ pilatesRoutes.delete('/fixos/:id', async (req, res) => {
   res.json({ id, aulas_canceladas: canceladas });
 });
 
+/**
+ * Troca o horário fixo por outro dia e/ou hora, numa só transação: desfaz o atual
+ * (cancela as aulas futuras dele) e fixa o novo. Se o novo não puder ser fixado
+ * (turma cheia, limite da semana...), nada muda. Avisa o outro lado.
+ */
+pilatesRoutes.put('/fixos/:id', async (req, res) => {
+  const u = usuarioDe(req);
+  const id = String(req.params.id);
+  const dados = z.object({
+    dia_semana: z.coerce.number().int().min(1).max(5, 'A clínica funciona de segunda a sexta'),
+    hora: z.string().regex(/^\d{2}:\d{2}$/, 'Use HH:MM'),
+  }).parse(req.body);
+  const atual = await queryOne<{ paciente_id: string; dia_semana: number; hora: string }>(
+    `SELECT paciente_id, dia_semana, to_char(hora, 'HH24:MI') AS hora FROM pilates_fixos WHERE id = $1 AND ativo`, [id]);
+  if (!atual || (u.papel !== 'ADMIN' && atual.paciente_id !== u.pacienteId)) throw naoEncontrado('Horário fixo');
+  if (atual.dia_semana === dados.dia_semana && atual.hora === dados.hora) throw new ErroHttp(400, 'Escolha um dia ou horário diferente do atual');
+
+  const fixo = await transacao(async (c) => {
+    await c.query('SELECT fn_desfazer_fixo($1)', [id]);
+    const r = await c.query('SELECT fn_fixar_pilates($1, $2::smallint, $3::time) AS id', [atual.paciente_id, dados.dia_semana, dados.hora]);
+    const f = await c.query(`SELECT ${camposFixo} FROM pilates_fixos f WHERE f.id = $1`, [r.rows[0].id]);
+    await c.query('SELECT fn_notificar_fixo($1, $2, $3)', [
+      r.rows[0].id, u.papel === 'ADMIN' ? 'PACIENTE' : 'ADMIN', f.rows[0].aulas_reservadas,
+    ]);
+    return f.rows[0];
+  });
+  res.json(fixo);
+});
+
 const nomesDias = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
 
