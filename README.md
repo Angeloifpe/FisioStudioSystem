@@ -99,6 +99,11 @@ npm run dev                 # alternativa: http://localhost:5173 com recarga aut
 
 O arquivo `.env` não é enviado ao repositório.
 
+## Publicar na nuvem (Cloudflare + Supabase)
+
+API e front rodam num Cloudflare Worker e o banco PostgreSQL fica no Supabase.
+Passo a passo em [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md).
+
 ## Fluxo de trabalho (Git Flow)
 
 - `main`: versão estável.

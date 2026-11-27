@@ -10,7 +10,7 @@
  * - Se ainda não existir conta da cliente (ADMIN), cria admin@demo.clinica / demo123.
  * - Respeita as regras do banco: tudo passa pelas funções e gatilhos oficiais.
  */
-import bcrypt from 'bcryptjs';
+import { gerarHashSenha } from '../senha';
 import type { PoolClient } from 'pg';
 import { config } from '../config';
 import { pool } from '../db';
@@ -78,7 +78,7 @@ async function main() {
       throw new Error('Os dados de demonstração já existem. Para recriar: npm run dados-demo -- --limpar  e depois  npm run dados-demo');
     }
 
-    const hash = await bcrypt.hash(SENHA, 10);
+    const hash = await gerarHashSenha(SENHA);
 
     // ---- conta da cliente ----------------------------------------------------
     let admin = await c.query(`SELECT id, email FROM usuarios WHERE papel = 'ADMIN' ORDER BY criado_em LIMIT 1`);

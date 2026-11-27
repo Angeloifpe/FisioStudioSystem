@@ -9,7 +9,7 @@
  *   (pula horários que já existem).
  * - Precisa que a conta da cliente já exista (npm run criar-admin).
  */
-import bcrypt from 'bcryptjs';
+import { gerarHashSenha } from '../senha';
 import type { PoolClient } from 'pg';
 import { config } from '../config';
 import { pool } from '../db';
@@ -201,7 +201,7 @@ async function main() {
     // ------------------------------------------------------------------
     // Pacientes
     // ------------------------------------------------------------------
-    const hash = await bcrypt.hash(SENHA, 10);
+    const hash = await gerarHashSenha(SENHA);
     async function paciente(n: number, nome: string, email: string, nascimento: string, endereco: string) {
       const u = await c.query(
         `INSERT INTO usuarios (email, senha_hash, papel) VALUES ($1, $2, 'PACIENTE') RETURNING id`,

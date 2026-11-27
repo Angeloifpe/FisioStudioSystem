@@ -1,7 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import path from 'node:path';
-import { pool } from './db';
+import { conexaoPorRequisicao, pool } from './db';
 import { ErroHttp, tratarErros } from './erros';
 import { agendamentosRoutes } from './routes/agendamentos';
 import { alertasRoutes } from './routes/alertas';
@@ -19,11 +19,20 @@ export const app = express();
 app.use(cors());
 app.use(express.json({ limit: '1mb' })); // folga para a foto de perfil
 
+// Cloudflare Workers: cada requisição usa a própria conexão com o banco (veja src/db.ts)
+if (process.env.FISIO_WORKER) {
+  app.use((_req, res, next) =>
+    conexaoPorRequisicao(next, (fechar) => res.on('close', () => { fechar().catch(() => {}); })),
+  );
+}
+
 // Página simples para testar a API no navegador: http://localhost:3333/teste
 // Front-end (pasta clinica-front): serve o build em /teste/app
-app.use('/teste/app', express.static(path.join(__dirname, '..', '..', 'clinica-front', 'dist')));
-
-app.use('/teste', express.static(path.join(__dirname, '..', 'public')));
+// (na Cloudflare o front é servido como arquivos estáticos do próprio Worker; veja wrangler.jsonc)
+if (!process.env.FISIO_WORKER) {
+  app.use('/teste/app', express.static(path.join(__dirname, '..', '..', 'clinica-front', 'dist')));
+  app.use('/teste', express.static(path.join(__dirname, '..', 'public')));
+}
 
 /** Página inicial: confirma que a API está no ar e aponta as rotas principais. */
 app.get('/', (_req, res) => {

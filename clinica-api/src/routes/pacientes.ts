@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { gerarHashSenha } from '../senha';
 import { Router } from 'express';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
@@ -161,7 +161,7 @@ pacientesRoutes.post('/:id/senha-temporaria', async (req, res) => {
        FROM pacientes p
       WHERE p.id = $1 AND p.usuario_id = u.id
       RETURNING u.email, u.senha_temporaria_expira_em AS expira_em`,
-    [req.params.id, await bcrypt.hash(senhaTemporaria, 10), validade_horas],
+    [req.params.id, await gerarHashSenha(senhaTemporaria), validade_horas],
   );
   if (!atualizado) throw naoEncontrado('Paciente');
 

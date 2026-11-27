@@ -3,7 +3,7 @@
  *
  *   npm run criar-admin -- email@clinica.com senha
  */
-import bcrypt from 'bcryptjs';
+import { gerarHashSenha } from '../senha';
 import { pool } from '../db';
 
 async function main() {
@@ -17,7 +17,7 @@ async function main() {
     process.exit(1);
   }
 
-  const hash = await bcrypt.hash(senha, 10);
+  const hash = await gerarHashSenha(senha);
   const { rows } = await pool.query(
     `INSERT INTO usuarios (email, senha_hash, papel)
      VALUES (lower($1), $2, 'ADMIN')

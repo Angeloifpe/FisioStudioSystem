@@ -1,9 +1,9 @@
-import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { z } from 'zod';
 import { queryOne, transacao } from '../db';
 import { ErroHttp } from '../erros';
 import { autenticar, gerarToken, pacienteDe, somente, usuarioDe } from '../middlewares/auth';
+import { conferirSenha, gerarHashSenha, precisaRefazer } from '../senha';
 
 export const authRoutes = Router();
 
@@ -20,7 +20,7 @@ const cadastroSchema = z.object({
 /** Pré-cadastro do paciente: entra como AGUARDANDO_AVALIACAO, sem aprovação. */
 authRoutes.post('/cadastro', async (req, res) => {
   const dados = cadastroSchema.parse(req.body);
-  const senhaHash = await bcrypt.hash(dados.senha, 10);
+  const senhaHash = await gerarHashSenha(dados.senha);
 
   const { usuarioId, pacienteId } = await transacao(async (c) => {
     const u = await c.query(
@@ -58,8 +58,12 @@ authRoutes.post('/login', async (req, res) => {
     [email],
   );
 
-  if (!usuario || !(await bcrypt.compare(senha, usuario.senha_hash))) {
+  if (!usuario || !(await conferirSenha(senha, usuario.senha_hash))) {
     throw new ErroHttp(401, 'E-mail ou senha incorretos');
+  }
+  if (precisaRefazer(usuario.senha_hash)) {
+    // Senha antiga (bcrypt): regrava no formato novo, já que a senha foi conferida
+    await queryOne('UPDATE usuarios SET senha_hash = $2 WHERE id = $1 RETURNING id', [usuario.id, await gerarHashSenha(senha)]);
   }
   if (!usuario.ativo) {
     throw new ErroHttp(403, 'Conta desativada; procure a clínica');
@@ -99,7 +103,7 @@ authRoutes.post('/trocar-senha', autenticar, async (req, res) => {
   );
   if (!usuario) throw new ErroHttp(401, 'Faça login para continuar');
 
-  if (!(await bcrypt.compare(senha_atual, usuario.senha_hash))) {
+  if (!(await conferirSenha(senha_atual, usuario.senha_hash))) {
     throw new ErroHttp(400, 'Senha atual incorreta');
   }
   if (senha_atual === nova_senha) {
@@ -108,7 +112,7 @@ authRoutes.post('/trocar-senha', autenticar, async (req, res) => {
 
   await queryOne(
     `UPDATE usuarios SET senha_hash = $2, senha_temporaria_expira_em = NULL WHERE id = $1`,
-    [u.id, await bcrypt.hash(nova_senha, 10)],
+    [u.id, await gerarHashSenha(nova_senha)],
   );
 
   // Novo token, já sem a marca de senha temporária
