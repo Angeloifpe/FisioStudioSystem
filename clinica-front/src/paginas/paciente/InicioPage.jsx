@@ -7,10 +7,10 @@ import { AcoesAtendimentoPaciente, ItemAtendimento } from "./ItemAtendimento";
 import { HorariosFixosCard } from "./HorariosFixosCard";
 import { SeletorDia } from "../../componentes/agendamento";
 import { PacienteShell, PassosPaciente, chipPaciente } from "./PacienteShell";
-import { regrasPaciente, textoPrazo } from "./regras";
+import { cap, regrasPaciente, textoPrazo } from "./regras";
 import { GET, POST } from "../../servicos/api";
 import { PARA } from "../../utils/constantes";
-import { DIA_SEMANA_API, addDias, chaveDia, fmtDiaCurto, fmtQuando, segundaDaSemana } from "../../utils/datas";
+import { DIA_SEMANA_API, addDias, chaveDia, fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando, segundaDaSemana } from "../../utils/datas";
 import { primeiroNome } from "../../utils/formatos";
 
 // ---------- Início ----------
@@ -79,9 +79,10 @@ export function PacienteInicioPage({ query }) {
       // Matriculado(a): mostra em quê e oferece a outra modalidade
       const mods = [me.liberado_pilates && "Pilates", me.liberado_fisioterapia && "Fisioterapia"].filter(Boolean);
       const botoes = [];
-      if (me.liberado_fisioterapia) botoes.push(<Button key="f" size="sm" onClick={() => ir("#/paciente/fisioterapia")}>Marcar fisioterapia</Button>);
       let oferta = null;
-      if (!me.liberado_fisioterapia && r.podeAvaliar("FISIOTERAPIA")) {
+      if (!me.liberado_fisioterapia && r.avaliacaoPendente("FISIOTERAPIA")) {
+        oferta = "Sua avaliação de fisioterapia está marcada. Depois dela, a clínica faz sua matrícula na fisioterapia.";
+      } else if (!me.liberado_fisioterapia && r.podeAvaliar("FISIOTERAPIA")) {
         oferta = "Deseja fazer também uma avaliação de fisioterapia?";
         botoes.push(<Button key="af" size="sm" variant="outline" onClick={() => irAvaliar("FISIOTERAPIA")}>Marcar avaliação de fisioterapia</Button>);
       } else if (!me.liberado_pilates && r.podeExperimental) {
@@ -160,16 +161,47 @@ export function PacienteInicioPage({ query }) {
             </div>
           )}
         </div>
-        {me?.liberado_pilates ? (
-          <HorariosFixosCard fixos={fixos.dados} carregando={fixos.carregando} onMudou={recarregar} />
-        ) : (
-          <div className="card col-side lateral-info" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-            <h3 style={{ fontSize: 22 }}>Como funciona</h3>
-            <PassosPaciente atual={passoAtual} />
-            {me?.queixa_registrada && !r.encerrado && <a className="btn-text" href="#/paciente/queixa" style={{ alignSelf: "flex-start" }}>Ver ou editar minha queixa</a>}
-            <div className="aviso-vermelho"><Icon.Alert /> <span>Avisando a falta com {textoPrazo(cfg.dados?.antecedencia_aviso_falta_min ?? 1440)} de antecedência, você ganha direito de remarcar e não paga pela consulta perdida.</span></div>
-          </div>
-        )}
+        {(() => {
+          const antecedencia = cfg.dados?.antecedencia_aviso_falta_min ?? 1440;
+          const avalFisio = r.ativos.filter((a) => a.modalidade === "AVALIACAO" && (a.avaliacao_para === "FISIOTERAPIA" || a.avaliacao_para === "AMBAS"));
+          const sessoesFisio = r.ativos.filter((a) => a.modalidade === "FISIOTERAPIA");
+          const cards = [];
+          if (me?.liberado_pilates) cards.push(<HorariosFixosCard key="p" fixos={fixos.dados} carregando={fixos.carregando} onMudou={recarregar} />);
+          if (avalFisio.length) cards.push(
+            <div key="af" className="card fixos-card">
+              <h3 style={{ fontSize: 22 }}>Avaliação de fisioterapia</h3>
+              {avalFisio.map((a) => (
+                <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small></div>
+                  <AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={antecedencia} />
+                </div>
+              ))}
+            </div>,
+          );
+          if (me?.liberado_fisioterapia) cards.push(
+            <div key="f" className="card fixos-card">
+              <h3 style={{ fontSize: 22 }}>Meus horários de fisioterapia</h3>
+              {meus.dados && sessoesFisio.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Nenhuma sessão marcada.</p>}
+              <div className="fixos-lista">
+                {sessoesFisio.map((a) => (
+                  <div key={a.id} className="fixo-linha">
+                    <div style={{ flex: 1, minWidth: 0 }}><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small></div>
+                  </div>
+                ))}
+              </div>
+              <Button size="sm" onClick={() => ir("#/paciente/fisioterapia")}>Marcar fisioterapia</Button>
+            </div>,
+          );
+          if (cards.length) return <div className="col-side inicio-lado">{cards}</div>;
+          return (
+            <div className="card col-side lateral-info" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <h3 style={{ fontSize: 22 }}>Como funciona</h3>
+              <PassosPaciente atual={passoAtual} />
+              {me?.queixa_registrada && !r.encerrado && <a className="btn-text" href="#/paciente/queixa" style={{ alignSelf: "flex-start" }}>Ver ou editar minha queixa</a>}
+              <div className="aviso-vermelho"><Icon.Alert /> <span>Avisando a falta com {textoPrazo(antecedencia)} de antecedência, você ganha direito de remarcar e não paga pela consulta perdida.</span></div>
+            </div>
+          );
+        })()}
       </div>
     </PacienteShell>
   );

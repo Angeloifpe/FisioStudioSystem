@@ -6,14 +6,9 @@ import { AppBar, NavInferior } from "../../componentes/navegacao";
 // ===========================================================================
 // Área do paciente
 // ===========================================================================
-export function abasPaciente(me) {
-  const t = [
-    { key: "inicio", label: "Início", href: "#/paciente", icon: <Icon.Home /> },
-    { key: "historico", label: "Meus horários", href: "#/paciente/historico", icon: <Icon.Calendar /> },
-  ];
-  if (me?.liberado_pilates) t.push({ key: "pilates", label: "Pilates", href: "#/paciente/pilates", icon: <Icon.User /> });
-  if (me?.liberado_fisioterapia) t.push({ key: "fisioterapia", label: "Fisioterapia", href: "#/paciente/fisioterapia", icon: <Icon.Clock /> });
-  return t;
+export function abasPaciente() {
+  // O paciente usa só a Home (pilates, fisioterapia e atendimentos ficam nela)
+  return [{ key: "inicio", label: "Home", href: "#/paciente", icon: <Icon.Home /> }];
 }
 
 export function chipPaciente(me) {

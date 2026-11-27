@@ -11,7 +11,7 @@ export function HorariosFixosCard({ fixos, carregando, onMudou }) {
   const [editar, setEditar] = useState(null); // { fixo } para trocar; { fixo: null } para adicionar
   const lista = fixos || [];
   return (
-    <div className="card col-side lateral-info fixos-card">
+    <div className="card fixos-card">
       <h3 style={{ fontSize: 22 }}>Meus horários fixos de pilates</h3>
       {carregando && !fixos && <Carregando />}
       {fixos && lista.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Você ainda não escolheu horários.</p>}

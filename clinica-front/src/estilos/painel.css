@@ -146,3 +146,5 @@
 .fixo-dias .turma-btn{justify-content:center;}
 .inicio-semana-filtro{margin:2px 0 10px;}
 .inicio-semana-filtro .seletor-dia{flex-wrap:wrap;}
+/* Home do paciente: coluna lateral com um card por modalidade */
+.inicio-lado{display:flex;flex-direction:column;gap:20px;}
