@@ -63,7 +63,6 @@ export function PacienteInicioPage({ query }) {
       // Matriculado(a): mostra em quê e oferece a outra modalidade
       const mods = [me.liberado_pilates && "Pilates", me.liberado_fisioterapia && "Fisioterapia"].filter(Boolean);
       const botoes = [];
-      if (me.liberado_pilates) botoes.push(<Button key="p" size="sm" onClick={() => ir("#/paciente/pilates")}>{(fixos.dados || []).length ? "Meus horários fixos de pilates" : "Escolher horários fixos de pilates"}</Button>);
       if (me.liberado_fisioterapia) botoes.push(<Button key="f" size="sm" onClick={() => ir("#/paciente/fisioterapia")}>Marcar fisioterapia</Button>);
       let oferta = null;
       if (!me.liberado_fisioterapia && r.podeAvaliar("FISIOTERAPIA")) {
