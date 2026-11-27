@@ -4,7 +4,7 @@ import { Button, Carregando, Chip, ErroBox, ModChip } from "../../componentes/ba
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell } from "./AdminShell";
-import { AbrirGradeModal, FeriadosModal, FuncionamentoModal, NovoHorarioModal, VagasModal } from "./modais/agenda";
+import { FeriadosModal, FuncionamentoModal, NovoHorarioModal, VagasModal } from "./modais/agenda";
 import { GET, PATCH, qs } from "../../servicos/api";
 import { DOW_LONGO, addDias, chaveDia, deChave, ehHoje, fmtDataBR, fmtHora, isoLocal, segundaDaSemana, semanaPadrao } from "../../utils/datas";
 
@@ -38,7 +38,6 @@ export function AdminAgendaPage({ query }) {
         <div className="actions">
           <Button variant="outline" size="sm" onClick={() => setModal("funcionamento")}>Funcionamento</Button>
           <Button variant="outline" size="sm" onClick={() => setModal("feriados")}>Feriados</Button>
-          <Button variant="outline" size="sm" onClick={() => setModal("grade")}>Abrir aulas de pilates</Button>
           <Button size="sm" onClick={() => setModal("novo")}>Novo horário</Button>
         </div>
       </div>
@@ -107,7 +106,6 @@ export function AdminAgendaPage({ query }) {
         </div>
       )}
       {modal === "novo" && <NovoHorarioModal open onClose={fechar} diaInicial={semanaK} />}
-      {modal === "grade" && <AbrirGradeModal seg={seg} onClose={fechar} />}
       {modal === "feriados" && <FeriadosModal onClose={(r, ok) => { setModal(null); dados.recarregar(); }} />}
       {modal === "funcionamento" && <FuncionamentoModal onClose={() => setModal(null)} />}
       {modal?.vagas && <VagasModal h={modal.vagas} onClose={fechar} />}

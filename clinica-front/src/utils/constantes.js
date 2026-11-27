@@ -25,7 +25,7 @@ export const PROFISSIONAL = {
 
 export const SITUACAO = {
   AGUARDANDO_AVALIACAO: ["Aguardando avaliação", "lilas"],
-  LIBERADO: ["Liberado(a)", "verde"],
+  LIBERADO: ["Matriculado", "verde"],
   NAO_LIBERADO: ["Não liberado(a)", "vermelho"],
   ALTA: ["Alta", "cinza"],
   INTERROMPIDO: ["Interrompido", "vermelho"],

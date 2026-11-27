@@ -235,7 +235,7 @@ function SeletorPaciente({ pacientes, valor, onChange, paciente }) {
           <span className="doc-paciente-info">
             <span className="doc-paciente-av">{iniciais(paciente.nome_completo)}</span>
             <strong>{paciente.nome_completo}</strong>
-            <span className={`chip chip-${cor}`}>{rotulo.replace("(a)", "")}</span>
+            <span className={`chip chip-${cor}`}>{rotulo}</span>
           </span>
         ) : <span className="doc-paciente-vazio">Escolha um paciente…</span>}
         <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>

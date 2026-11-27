@@ -96,7 +96,7 @@ export function AgendarPeloAdminModal({ diaInicial, pacienteInicial, onClose }) 
           </select>
         </Field>
       </div>
-      {p && <div className="ag-tags"><SituacaoChip situacao={p.situacao} />{p.liberado_pilates && <Chip color="verde">Liberado pilates</Chip>}{p.liberado_fisioterapia && <Chip color="verde">Liberado fisioterapia</Chip>}</div>}
+      {p && <div className="ag-tags"><SituacaoChip situacao={p.situacao} />{p.liberado_pilates && <Chip color="verde">Matriculado pilates</Chip>}{p.liberado_fisioterapia && <Chip color="verde">Matriculado fisioterapia</Chip>}</div>}
       {modalidade === "AVALIACAO" && (
         <Field label="Avaliação para"><select value={para} onChange={(e) => setPara(e.target.value)}><option value="PILATES">Pilates</option><option value="FISIOTERAPIA">Fisioterapia</option></select></Field>
       )}

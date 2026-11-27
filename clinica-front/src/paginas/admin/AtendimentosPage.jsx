@@ -4,7 +4,7 @@ import { Button, Carregando, Chip, ErroBox, ModChip, StatusChip, Vazio } from ".
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell, ChipPrazo, QueixaResumo } from "./AdminShell";
-import { DecidirPedidoModal } from "./PedidosPage";
+
 import { AgendarPeloAdminModal, RemarcarAdminModal } from "./modais/agendamento";
 import { CancelarAtendimentoModal, CancelarDiaModal, ConcluirAvaliacaoModal, PagamentoModal, RegistroModal } from "./modais/atendimento";
 import { GET, POST, qs } from "../../servicos/api";
@@ -70,7 +70,7 @@ export function AdminAtendimentosPage({ query }) {
                     {a.status !== "REALIZADO" && <Button size="sm" variant="outline" onClick={() => presenca(a, true)}>Presença</Button>}
                     {a.status !== "FALTA" && <Button size="sm" variant="danger-outline" onClick={() => presenca(a, false)}>Falta</Button>}
                   </> : <span className="muted" style={{ fontSize: 12 }}>Presença e falta depois do início</span>)}
-                  {a.status === "CANCELAMENTO_SOLICITADO" && <Button size="sm" onClick={() => setModal({ tipo: "decidir", a })}>Responder pedido</Button>}
+                  
                   {a.experimental && !a.pago_em && a.status === "AGENDADO" && <Button size="sm" variant="outline" onClick={() => setModal({ tipo: "pagamento", a })}>Registrar pagamento</Button>}
                   {ativo && <Button size="sm" variant="text" onClick={() => setModal({ tipo: "remarcar", a })}>Remarcar</Button>}
                   {a.status === "AGENDADO" && <Button size="sm" variant="text" onClick={() => setModal({ tipo: "cancelar", a })}>Cancelar</Button>}
@@ -87,7 +87,7 @@ export function AdminAtendimentosPage({ query }) {
       {modal?.tipo === "cancelar" && <CancelarAtendimentoModal a={modal.a} onClose={fechar} />}
       {modal?.tipo === "remarcar" && <RemarcarAdminModal a={modal.a} onClose={fechar} />}
       {modal?.tipo === "registro" && <RegistroModal pacienteId={modal.a.paciente_id} agendamento={modal.a} onClose={fechar} />}
-      {modal?.tipo === "decidir" && <DecidirPedidoModal pedido={modal.a} onClose={(ok) => fechar(null, ok)} />}
+      
       {modal?.tipo === "cancelarDia" && <CancelarDiaModal dia={dia} onClose={fechar} />}
       {modal?.tipo === "agendar" && <AgendarPeloAdminModal diaInicial={dia} onClose={fechar} />}
     </AdminShell>

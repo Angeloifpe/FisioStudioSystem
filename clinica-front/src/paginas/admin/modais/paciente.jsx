@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ModalAcao } from "../../../componentes/Modal";
-import { Carregando, Field } from "../../../componentes/basicos";
+import { Modal, ModalAcao, ModalAcoes } from "../../../componentes/Modal";
+import { Button, Carregando, Field } from "../../../componentes/basicos";
+import { fmtQuando } from "../../../utils/datas";
 import { useCarregar } from "../../../hooks/useCarregar";
 import { GET, PATCH, POST } from "../../../servicos/api";
 import { SITUACAO } from "../../../utils/constantes";
@@ -27,24 +28,76 @@ export function EditarPacienteModal({ p, onClose }) {
 }
 
 export function SituacaoModal({ p, onClose }) {
-  const [situacao, setSituacao] = useState(p.situacao === "ALTA" || p.situacao === "INTERROMPIDO" ? "AGUARDANDO_AVALIACAO" : "ALTA");
+  const matriculado = p.situacao === "LIBERADO";
+  // Alta e interrupção só valem para quem está matriculado
+  const opcoes = matriculado ? [["LIBERADO", "Matriculado (mudar modalidades)"], ["ALTA", "Alta"], ["INTERROMPIDO", "Interrompido"]] : [["LIBERADO", "Matriculado"]];
+  const [situacao, setSituacao] = useState(matriculado ? "ALTA" : "LIBERADO");
+  const [mod, setMod] = useState({ pilates: p.liberado_pilates || !matriculado, fisioterapia: p.liberado_fisioterapia });
   const [motivo, setMotivo] = useState("");
   const avisos = {
-    AGUARDANDO_AVALIACAO: "Reabre o cadastro: zera as liberações e o paciente volta a aguardar avaliação.",
+    LIBERADO: "Matricula o paciente nas modalidades marcadas, sem precisar de avaliação pelo sistema. Ele passa a poder agendar.",
     ALTA: "Dá alta: cancela os agendamentos futuros e encerra os horários fixos de pilates.",
     INTERROMPIDO: "Interrompe o tratamento: cancela os agendamentos futuros e encerra os horários fixos.",
   };
+  const semModalidade = situacao === "LIBERADO" && !mod.pilates && !mod.fisioterapia;
   return (
-    <ModalAcao open onClose={onClose} title="Mudar situação" subtitle={`${p.nome_completo} · hoje: ${SITUACAO[p.situacao]?.[0]}`} textoBotao="Confirmar" variante={situacao === "AGUARDANDO_AVALIACAO" ? "primary" : "danger-outline"}
-      acao={() => POST(`/pacientes/${p.id}/situacao`, { situacao, motivo: motivo.trim() || undefined })} sucesso="Situação atualizada. O paciente foi avisado.">
+    <ModalAcao open onClose={onClose} title="Mudar situação" subtitle={`${p.nome_completo} · hoje: ${SITUACAO[p.situacao]?.[0]}`} textoBotao="Confirmar" variante={situacao === "LIBERADO" ? "primary" : "danger-outline"}
+      desabilitar={semModalidade}
+      acao={() => POST(`/pacientes/${p.id}/situacao`, { situacao, motivo: motivo.trim() || undefined, ...(situacao === "LIBERADO" ? mod : {}) })} sucesso="Situação atualizada. O paciente foi avisado.">
       <Field label="Nova situação">
         <select value={situacao} onChange={(e) => setSituacao(e.target.value)}>
-          <option value="AGUARDANDO_AVALIACAO">Reabrir (aguardando avaliação)</option><option value="ALTA">Alta</option><option value="INTERROMPIDO">Interrompido</option>
+          {opcoes.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
       </Field>
+      {situacao === "LIBERADO" && (
+        <Field label="Matriculado para" error={semModalidade ? "Marque pelo menos uma modalidade" : null}>
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+            <label className="checkbox-row"><input type="checkbox" checked={mod.pilates} onChange={(e) => setMod((m) => ({ ...m, pilates: e.target.checked }))} /><span>Pilates</span></label>
+            <label className="checkbox-row"><input type="checkbox" checked={mod.fisioterapia} onChange={(e) => setMod((m) => ({ ...m, fisioterapia: e.target.checked }))} /><span>Fisioterapia</span></label>
+          </div>
+        </Field>
+      )}
       <div className="aviso-box">{avisos[situacao]}</div>
       <Field label="Motivo" optional="opcional"><textarea maxLength={1000} value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field>
     </ModalAcao>
+  );
+}
+
+/** Cadastro de paciente pela clínica (gera uma senha temporária para o primeiro acesso). */
+export function NovoPacienteModal({ onClose }) {
+  const [f, setF] = useState({ nome_completo: "", email: "", cpf: "", data_nascimento: "", telefone: "", endereco: "" });
+  const up = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const faltando = !f.nome_completo.trim() || !f.email.trim() || f.cpf.replace(/\D/g, "").length !== 11 || !f.data_nascimento || f.telefone.replace(/\D/g, "").length < 8;
+  return (
+    <ModalAcao open onClose={onClose} title="Novo paciente" subtitle="O paciente entra aguardando avaliação. Depois você pode matriculá-lo direto pela ficha." wide textoBotao="Cadastrar paciente" desabilitar={faltando}
+      acao={() => POST("/pacientes", { ...f, nome_completo: f.nome_completo.trim(), email: f.email.trim(), endereco: f.endereco.trim() || undefined })}>
+      <Field label="Nome completo" required><input value={f.nome_completo} onChange={up("nome_completo")} placeholder="Maria da Silva" /></Field>
+      <div className="field-row">
+        <Field label="E-mail" required hint="Usado para entrar no sistema"><input type="email" value={f.email} onChange={up("email")} placeholder="paciente@email.com" /></Field>
+        <Field label="Telefone / WhatsApp" required><input inputMode="tel" value={f.telefone} onChange={up("telefone")} placeholder="(81) 90000-0000" /></Field>
+      </div>
+      <div className="field-row">
+        <Field label="CPF" required><input inputMode="numeric" value={f.cpf} onChange={up("cpf")} placeholder="000.000.000-00" /></Field>
+        <Field label="Data de nascimento" required><input type="date" value={f.data_nascimento} onChange={up("data_nascimento")} /></Field>
+      </div>
+      <Field label="Endereço" optional="opcional"><input value={f.endereco} onChange={up("endereco")} placeholder="Rua, número - bairro" /></Field>
+    </ModalAcao>
+  );
+}
+
+/** Mostra a senha temporária gerada (aparece uma vez só). */
+export function SenhaGeradaModal({ senha, titulo = "Senha temporária criada", onClose, children }) {
+  return (
+    <Modal open={!!senha} onClose={onClose} title={titulo} subtitle="A senha aparece só agora. Repasse ao paciente.">
+      {senha && <>
+        <div className="senha-gerada">{senha.senha_temporaria}</div>
+        <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>Login: {senha.email} · ele cria uma senha nova no primeiro acesso (válida até {fmtQuando(senha.expira_em)}).</p>
+        <ModalAcoes>
+          <Button variant="outline" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(senha.senha_temporaria); }}>Copiar senha</Button>
+          {children}
+        </ModalAcoes>
+      </>}
+    </Modal>
   );
 }
 

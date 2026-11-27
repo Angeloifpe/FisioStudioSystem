@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { Modal, ModalAcao, ModalAcoes } from "../../componentes/Modal";
+import { ModalAcao } from "../../componentes/Modal";
 import { Button, Carregando, Chip, ErroBox, ModChip, SituacaoChip, StatusChip, Vazio } from "../../componentes/basicos";
-import { ir } from "../../componentes/contexto";
+import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
-import { AdminShell, ChipPrazo, QueixaResumo } from "./AdminShell";
+import { AdminShell, QueixaResumo } from "./AdminShell";
 import { AgendarPeloAdminModal } from "./modais/agendamento";
 import { RegistroModal } from "./modais/atendimento";
 import { EditarPacienteModal, FixarTurmaAdminModal, LiberarAvaliacaoModal, SituacaoModal } from "./modais/paciente";
-import { DEL, GET, POST } from "../../servicos/api";
+import { DEL, GET } from "../../servicos/api";
 import { PARA } from "../../utils/constantes";
-import { DIA_SEMANA_API, chaveDia, fmtDataBR, fmtDiaCurto, fmtHora, fmtQuando } from "../../utils/datas";
+import { DIA_SEMANA_API, chaveDia, fmtDataBR, fmtDiaCurto, fmtHora } from "../../utils/datas";
 import { fmtCPF, fmtTel } from "../../utils/formatos";
 
 export function AdminPacienteDetalhePage({ id }) {
@@ -17,13 +17,17 @@ export function AdminPacienteDetalhePage({ id }) {
     const [p, hist, fixos] = await Promise.all([GET(`/pacientes/${id}`), GET(`/pacientes/${id}/historico`), GET(`/pilates/fixos?paciente_id=${id}`)]);
     return { p, hist, fixos };
   }, [id]);
+  const { toast } = useApp();
   const [modal, setModal] = useState(null);
-  const [senha, setSenha] = useState(null);
   const [aba, setAba] = useState("agenda");
+  const [confirmaExclusao, setConfirmaExclusao] = useState(false);
   const fechar = (r, ok) => { setModal(null); if (ok) det.recarregar(); };
   const d = det.dados;
   const p = d?.p;
-  const agora = new Date();
+  // Agendamentos = o que ainda vai acontecer; Consultas realizadas = presença registrada
+  const agendados = (d?.hist.agendamentos || []).filter((a) => a.status === "AGENDADO" || a.status === "CANCELAMENTO_SOLICITADO").sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
+  const realizadas = (d?.hist.agendamentos || []).filter((a) => a.status === "REALIZADO");
+  const evolucaoDe = new Map((d?.hist.registros || []).filter((r) => r.agendamento_id).map((r) => [r.agendamento_id, r]));
 
   return (
     <AdminShell ativa="pacientes">
@@ -36,8 +40,8 @@ export function AdminPacienteDetalhePage({ id }) {
             <h1 style={{ fontSize: 34 }}>{p.nome_completo}</h1>
             <div className="ag-tags" style={{ marginTop: 8 }}>
               <SituacaoChip situacao={p.situacao} />
-              {p.liberado_pilates && <Chip color="roxo">Liberado pilates</Chip>}
-              {p.liberado_fisioterapia && <Chip color="azul">Liberado fisioterapia</Chip>}
+              {p.liberado_pilates && <Chip color="roxo">Matriculado pilates</Chip>}
+              {p.liberado_fisioterapia && <Chip color="azul">Matriculado fisioterapia</Chip>}
               {p.nova_avaliacao_bloqueada && <Chip color="amarelo">{p.nova_avaliacao_pedida_em ? "Pediu nova avaliação" : "Nova avaliação bloqueada"}</Chip>}
             </div>
           </div>
@@ -49,22 +53,39 @@ export function AdminPacienteDetalhePage({ id }) {
         <div className="cols">
           <div className="col" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div className="tabs-sub" style={{ marginBottom: 0 }}>
-              {[["agenda", "Agendamentos"], ["evolucao", `Evolução (${d.hist.registros.length})`], ["queixa", "Queixa"], ["avaliacoes", `Avaliações (${p.avaliacoes.length})`], ["situacao", "Situação"]].map(([k, t]) => (
+              {[["agenda", `Agendamentos (${agendados.length})`], ["realizadas", `Consultas realizadas (${realizadas.length})`], ["evolucao", `Evolução (${d.hist.registros.length})`], ["queixa", "Queixa inicial"], ["avaliacoes", `Avaliações (${p.avaliacoes.length})`], ["situacao", "Situação"]].map(([k, t]) => (
                 <button key={k} className={aba === k ? "ativo" : ""} onClick={() => setAba(k)}>{t}</button>
               ))}
             </div>
             {aba === "agenda" && (
               <div className="card">
-                {d.hist.agendamentos.length === 0 && <Vazio>Nenhum agendamento.</Vazio>}
-                {d.hist.agendamentos.slice(0, 40).map((a) => (
+                {agendados.length === 0 && <Vazio>Nenhum agendamento marcado.</Vazio>}
+                {agendados.map((a) => (
                   <div key={a.id} className="ag-item">
                     <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDataBR(chaveDia(a.inicio))}</div></div>
                     <div className="ag-info">
-                      <div className="ag-tags"><ModChip mod={a.modalidade} experimental={a.experimental} />{a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}{a.reposicao_liberada && <Chip color="verde">Remarcação liberada</Chip>}<StatusChip status={a.status} /><ChipPrazo a={a} />{new Date(a.inicio) > agora && <Chip color="lilas">Futuro</Chip>}</div>
-                      {a.motivo_cancelamento && <span className="muted" style={{ fontSize: 13 }}>{a.motivo_cancelamento}</span>}
+                      <div className="ag-tags"><ModChip mod={a.modalidade} experimental={a.experimental} />{a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}<StatusChip status={a.status} /></div>
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+            {aba === "realizadas" && (
+              <div className="card">
+                {realizadas.length === 0 && <Vazio>Nenhuma consulta realizada ainda.</Vazio>}
+                {realizadas.map((a) => {
+                  const ev = evolucaoDe.get(a.id);
+                  return (
+                    <div key={a.id} className="ag-item">
+                      <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDataBR(chaveDia(a.inicio))}</div></div>
+                      <div className="ag-info">
+                        <div className="ag-tags"><ModChip mod={a.modalidade} experimental={a.experimental} />{a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}<StatusChip status={a.status} />{!ev && a.modalidade !== "AVALIACAO" && <Chip color="amarelo">Sem evolução</Chip>}</div>
+                        {ev && <p style={{ fontSize: 14, whiteSpace: "pre-wrap", lineHeight: 1.45 }}>{ev.observacoes}</p>}
+                      </div>
+                      {!ev && a.modalidade !== "AVALIACAO" && <Button size="sm" variant="text" onClick={() => setModal({ registrarDe: a })}>Registrar evolução</Button>}
+                    </div>
+                  );
+                })}
               </div>
             )}
             {aba === "evolucao" && (
@@ -121,7 +142,7 @@ export function AdminPacienteDetalhePage({ id }) {
             </div>
             <div className="card card-sm">
               <div className="secao-titulo" style={{ marginBottom: 10 }}><h3 style={{ fontSize: 20 }}>Pilates fixo</h3>{p.liberado_pilates && d.fixos.length < 2 && <Button size="sm" variant="text" onClick={() => setModal("fixar")}>Fixar turma</Button>}</div>
-              {!p.liberado_pilates && <p className="muted" style={{ fontSize: 14 }}>Não liberado para o pilates.</p>}
+              {!p.liberado_pilates && <p className="muted" style={{ fontSize: 14 }}>Não matriculado no pilates.</p>}
               {p.liberado_pilates && d.fixos.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Nenhuma turma fixa.</p>}
               <div className="lista-simples">
                 {d.fixos.map((f) => (
@@ -132,8 +153,8 @@ export function AdminPacienteDetalhePage({ id }) {
             <div className="card card-sm" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <h3 style={{ fontSize: 20, marginBottom: 4 }}>Ações</h3>
               {p.nova_avaliacao_bloqueada && <Button variant="outline" onClick={() => setModal("liberarAvaliacao")}>Liberar nova avaliação</Button>}
-              <Button variant="outline" onClick={() => setModal("situacao")}>Mudar situação</Button>
-              <Button variant="outline" onClick={() => setModal("senha")}>Criar senha temporária</Button>
+              <Button variant="outline" onClick={() => setModal("situacao")}>{p.situacao === "LIBERADO" ? "Mudar situação" : "Matricular paciente"}</Button>
+              <Button variant="danger-outline" onClick={() => { setConfirmaExclusao(false); setModal("excluir"); }}>Excluir paciente</Button>
             </div>
           </div>
         </div>
@@ -151,19 +172,17 @@ export function AdminPacienteDetalhePage({ id }) {
             <p style={{ fontSize: 14 }}>As aulas futuras reservadas por esta turma serão canceladas e o paciente é avisado.</p>
           </ModalAcao>
         )}
-        {modal === "senha" && (
-          <ModalAcao open onClose={(r, ok) => { setModal(null); if (ok) setSenha(r); }} title="Criar senha temporária" subtitle={p.email} textoBotao="Gerar senha"
-            acao={() => POST(`/pacientes/${p.id}/senha-temporaria`, {})}>
-            <p style={{ fontSize: 14 }}>A senha atual deixa de valer. O paciente entra com a temporária e cria uma nova no primeiro acesso (validade: 72 h).</p>
+        {modal?.registrarDe && <RegistroModal pacienteId={p.id} agendamento={{ ...modal.registrarDe, nome_completo: p.nome_completo }} onClose={fechar} />}
+        {modal === "excluir" && (
+          <ModalAcao open onClose={(r, ok) => { setModal(null); if (ok) { toast(`${p.nome_completo} foi excluído(a) do sistema.`); ir("#/admin/pacientes"); } }}
+            title="Excluir paciente" subtitle={p.nome_completo} textoBotao="Excluir definitivamente" variante="danger-outline" desabilitar={!confirmaExclusao}
+            acao={() => DEL(`/pacientes/${p.id}`)}>
+            <div className="erro-box" style={{ display: "block" }}>
+              <strong>Esta ação não tem volta.</strong> Serão apagados todos os dados de {p.nome_completo}: cadastro e login, agendamentos (inclusive os futuros), consultas realizadas, avaliações, evoluções, documentos, queixa inicial, turmas fixas de pilates e notificações.
+            </div>
+            <label className="checkbox-row"><input type="checkbox" checked={confirmaExclusao} onChange={(e) => setConfirmaExclusao(e.target.checked)} /><span>Entendo que todos os dados deste paciente serão apagados para sempre.</span></label>
           </ModalAcao>
         )}
-        <Modal open={!!senha} onClose={() => setSenha(null)} title="Senha temporária criada" subtitle="Ela aparece só agora. Repasse ao paciente.">
-          {senha && <>
-            <div className="senha-gerada">{senha.senha_temporaria}</div>
-            <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>Login: {senha.email} · válida até {fmtQuando(senha.expira_em)}</p>
-            <ModalAcoes><Button onClick={() => { navigator.clipboard && navigator.clipboard.writeText(senha.senha_temporaria); }}>Copiar senha</Button></ModalAcoes>
-          </>}
-        </Modal>
       </>}
     </AdminShell>
   );

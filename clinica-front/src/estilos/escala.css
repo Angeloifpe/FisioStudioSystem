@@ -29,3 +29,7 @@ body{overflow-wrap:break-word;}
   .queixa-linha{grid-template-columns:1fr 1fr;}
   .form-actions.linha .btn{min-width:240px;}
 }
+
+/* Modal de funcionamento e grade: tabela com espaço para as aulas */
+.tabela-funcionamento td{vertical-align:top;}
+.tabela-funcionamento td:first-child,.tabela-funcionamento td:nth-child(2) > div{white-space:nowrap;}

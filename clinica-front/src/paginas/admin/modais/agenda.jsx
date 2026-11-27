@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Modal, ModalAcao } from "../../../componentes/Modal";
-import { Button, Carregando, ErroBox, Field, InfoBadge } from "../../../componentes/basicos";
+import { Button, Carregando, Chip, ErroBox, Field, InfoBadge } from "../../../componentes/basicos";
 import { useApp } from "../../../componentes/contexto";
 import { useCarregar } from "../../../hooks/useCarregar";
 
@@ -35,7 +35,7 @@ export function NovoHorarioModal({ open, onClose, diaInicial }) {
           <select value={dur} onChange={(e) => setDur(Number(e.target.value))}>{[30, 40, 45, 50, 60, 90].map((x) => <option key={x} value={x}>{x} min</option>)}</select>
         </Field>
       </div>
-      {modalidade === "PILATES" && <InfoBadge>Aula de pilates só nos horários da grade.{aulasDoDia.length ? ` Neste dia: ${aulasDoDia.map((a) => a.inicio).join(", ")}.` : " Não há aulas na grade neste dia."} Para abrir várias de uma vez, use “Abrir aulas de pilates”.</InfoBadge>}
+      {modalidade === "PILATES" && <InfoBadge>Aula de pilates só nos horários da grade.{aulasDoDia.length ? ` Neste dia: ${aulasDoDia.map((a) => a.inicio).join(", ")}.` : " Não há aulas na grade neste dia."}</InfoBadge>}
       {modalidade === "FISIOTERAPIA" && <InfoBadge>Fisioterapia não pode cair nas aulas da grade de pilates. O paciente também pode marcar sozinho só pelo início, sem a clínica abrir horário.</InfoBadge>}
     </ModalAcao>
   );
@@ -111,26 +111,33 @@ export function FeriadosModal({ onClose }) {
 }
 
 export function FuncionamentoModal({ onClose }) {
-  const d = useCarregar(async () => { const [func, grade, cfg] = await Promise.all([GET("/horarios/funcionamento"), GET("/pilates/grade"), GET("/pilates/config")]); return { func, grade, cfg }; }, []);
+  const d = useCarregar(async () => { const [func, grade] = await Promise.all([GET("/horarios/funcionamento"), GET("/pilates/grade")]); return { func, grade }; }, []);
+  // Uma linha por dia: horário de funcionamento + aulas de pilates da grade
+  const dias = d.dados
+    ? d.dados.func.filter((x) => x.dia_semana <= 5 || x.aberto).map((x) => ({ ...x, aulas: d.dados.grade.find((g) => g.dia_semana === x.dia_semana)?.aulas || [] }))
+    : [];
   return (
-    <Modal open onClose={onClose} title="Funcionamento e grade do pilates" wide>
+    <Modal open onClose={onClose} title="Funcionamento e grade da clínica" subtitle="Horário de atendimento e aulas de pilates de cada dia da semana." wide>
       {d.carregando && <Carregando />}
       <ErroBox erro={d.erro} />
-      {d.dados && <div className="cols" style={{ gap: 20 }}>
-        <div className="col">
-          <p className="eyebrow" style={{ marginBottom: 8 }}>HORÁRIO DE FUNCIONAMENTO</p>
-          {d.dados.func.filter((x) => x.dia_semana <= 5).map((x) => (
-            <div key={x.dia_semana} className="summary-row"><span style={{ textTransform: "capitalize" }}>{x.dia}</span><span>{x.aberto ? x.faixas.map((f) => `${f.abre}–${f.fecha}`).join(" · ") : "Fechado"}</span></div>
-          ))}
+      {d.dados && (
+        <div className="table-wrap">
+          <table className="table tabela-funcionamento">
+            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Aulas de pilates</th></tr></thead>
+            <tbody>
+              {dias.map((x) => (
+                <tr key={x.dia_semana}>
+                  <td data-label="Dia" style={{ fontWeight: 600, textTransform: "capitalize" }}>{x.dia}</td>
+                  <td data-label="Funcionamento">{x.aberto ? x.faixas.map((f) => <div key={f.abre}>{f.abre} às {f.fecha}</div>) : <Chip color="cinza">Fechado</Chip>}</td>
+                  <td data-label="Aulas de pilates">
+                    {x.aulas.length ? <div className="ag-tags">{x.aulas.map((a) => <Chip key={a.inicio} color="roxo">{a.inicio}</Chip>)}</div> : <span className="muted">Sem aulas</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="col">
-          <p className="eyebrow" style={{ marginBottom: 8 }}>GRADE DO PILATES</p>
-          {d.dados.grade.map((g) => (
-            <div key={g.dia_semana} className="summary-row"><span style={{ textTransform: "capitalize" }}>{g.dia}</span><span style={{ textAlign: "right" }}>{g.aulas.length ? g.aulas.map((a) => a.inicio).join(", ") : "—"}</span></div>
-          ))}
-          <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>Capacidade padrão: {d.dados.cfg.capacidade_padrao_pilates} alunos · aviso de falta: {d.dados.cfg.antecedencia_aviso_falta_min} min</p>
-        </div>
-      </div>}
+      )}
     </Modal>
   );
 }
