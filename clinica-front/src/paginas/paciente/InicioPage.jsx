@@ -118,7 +118,6 @@ export function PacienteInicioPage({ query }) {
             <div className="card inicio-semana">
               <div className="secao-titulo">
                 <h3>{ehEstaSemana ? "Atendimentos desta semana" : "Atendimentos da semana"}</h3>
-                <a className="btn-text" href="#/paciente/historico">{r.ativos.length ? `Ver todos (${r.ativos.length})` : "Ver todos"}</a>
               </div>
               <div className="inicio-semana-filtro">
                 <SeletorDia dia={chaveDia(semana)} passo={7} onMudar={mudarSemana} rotulo={`${fmtDiaCurto(semana)} a ${fmtDiaCurto(addDias(semana, 6))}`} />
