@@ -90,7 +90,7 @@ export function PacienteInicioPage({ query }) {
       }
       passo = {
         cor: "verde", rotulo: "STATUS", titulo: `Matriculado(a) em ${mods.join(" e ")}`,
-        texto: oferta || "Agende suas sessões quando quiser. Avisos e respostas da clínica chegam no sininho.",
+        texto: oferta || "Agende suas sessões quando quiser.",
         botoes,
       };
     }
