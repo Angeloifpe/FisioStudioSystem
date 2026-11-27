@@ -53,3 +53,12 @@
 .painel-vazio{display:flex;align-items:center;justify-content:center;min-height:180px;}
 .painel-vazio .empty-state{padding:20px;}
 @media (min-width:901px){ .painel-vazio{min-height:calc(var(--tela-h) - 470px);} }
+
+/* Painel (computador): o card "Atendimentos de hoje" ocupa a altura que sobra na tela;
+   a lista rola por dentro e a página não rola (com ou sem atendimentos) */
+@media (min-width:901px){
+  .card.painel-card{height:calc(var(--tela-h) - 360px);min-height:260px;}
+  :where(.alt-1000) .card.painel-card{height:calc(var(--tela-h) - 320px);}
+  .painel-card .tabela-horarios{flex:1;min-height:0;max-height:none;overflow-y:auto;}
+  .painel-card .painel-vazio{flex:1;min-height:0;}
+}
