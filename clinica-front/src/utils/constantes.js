@@ -15,6 +15,9 @@ export const STATUS = {
   FALTA: ["Falta", "vermelho"],
 };
 
+/** Máximo de aulas (e de turmas fixas) de pilates por semana por aluno; a regra está no banco (024). */
+export const LIMITE_PILATES_SEMANA = 4;
+
 /** Quem assina os documentos (evolução, termos, contratos). */
 export const PROFISSIONAL = {
   nome: "Dra. Amária Emanuelle L. Calado",

@@ -5,6 +5,7 @@ import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { PacienteShell } from "./PacienteShell";
 import { DEL, GET, POST } from "../../servicos/api";
+import { LIMITE_PILATES_SEMANA } from "../../utils/constantes";
 import { DIA_SEMANA_API } from "../../utils/datas";
 
 // ---------- Pilates: turmas fixas ----------
@@ -23,11 +24,11 @@ export function PilatesPage() {
   }
   return (
     <PacienteShell ativa="pilates">
-      <div className="page-title"><div><h1>Meus horários de <span style={{ color: "var(--primaria)" }}>pilates</span></h1><p>Escolha até 2 turmas, em dias diferentes. A vaga fica reservada em todas as aulas da turma.</p></div></div>
+      <div className="page-title"><div><h1>Meus horários de <span style={{ color: "var(--primaria)" }}>pilates</span></h1><p>Escolha até {LIMITE_PILATES_SEMANA} turmas, em dias diferentes. A vaga fica reservada em todas as aulas da turma.</p></div></div>
       <div className="cols">
         <div className="col" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div className="card">
-            <div className="secao-titulo"><h3>Turmas disponíveis</h3>{meusFixos.length >= 2 && <Chip color="amarelo">Limite de 2 turmas atingido</Chip>}</div>
+            <div className="secao-titulo"><h3>Turmas disponíveis</h3>{meusFixos.length >= LIMITE_PILATES_SEMANA && <Chip color="amarelo">Limite de {LIMITE_PILATES_SEMANA} turmas atingido</Chip>}</div>
             <ErroBox erro={turmas.erro} onTentar={turmas.recarregar} />
             {turmas.carregando && <Carregando />}
             {turmas.dados && porDia.length === 0 && <Vazio>Nenhuma turma com aulas abertas no momento.</Vazio>}
@@ -38,7 +39,7 @@ export function PilatesPage() {
                   <div className="grade-cards">
                     {lista.map((t) => {
                       const minha = meusFixos.some((f) => f.dia_semana === d && f.hora === t.hora);
-                      const bloqueada = !minha && (diasComFixo.has(d) || meusFixos.length >= 2);
+                      const bloqueada = !minha && (diasComFixo.has(d) || meusFixos.length >= LIMITE_PILATES_SEMANA);
                       return (
                         <button key={t.hora} className={`turma-btn ${minha ? "selected" : ""}`} disabled={bloqueada || minha} onClick={() => setEscolha(t)}>
                           <span><strong>{t.hora}</strong><br /><small>{t.alunos_fixos} aluno{t.alunos_fixos === 1 ? "" : "s"} fixo{t.alunos_fixos === 1 ? "" : "s"}</small></span>
@@ -66,7 +67,7 @@ export function PilatesPage() {
               ))}
             </div>
           </div>
-          <InfoBadge>Até 2 aulas por semana. Fora das suas turmas, você só marca aula usando uma remarcação. Se uma aula estiver cheia ou passar do limite da semana, ela é pulada.</InfoBadge>
+          <InfoBadge>Até {LIMITE_PILATES_SEMANA} aulas por semana. Fora das suas turmas, você só marca aula usando uma remarcação. Se uma aula estiver cheia ou passar do limite da semana, ela é pulada.</InfoBadge>
         </div>
       </div>
 

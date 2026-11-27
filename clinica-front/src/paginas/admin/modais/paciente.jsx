@@ -4,7 +4,7 @@ import { Button, Carregando, Field } from "../../../componentes/basicos";
 import { fmtQuando } from "../../../utils/datas";
 import { useCarregar } from "../../../hooks/useCarregar";
 import { GET, PATCH, POST } from "../../../servicos/api";
-import { SITUACAO } from "../../../utils/constantes";
+import { LIMITE_PILATES_SEMANA, SITUACAO } from "../../../utils/constantes";
 import { DIA_SEMANA_API } from "../../../utils/datas";
 
 export function EditarPacienteModal({ p, onClose }) {
@@ -120,7 +120,7 @@ export function FixarTurmaAdminModal({ p, onClose }) {
     <ModalAcao open onClose={onClose} title="Fixar turma de pilates" subtitle={p.nome_completo} textoBotao="Fixar turma" desabilitar={!t}
       acao={() => POST("/pilates/fixos", { paciente_id: p.id, dia_semana: t.dia_semana, hora: t.hora })} sucesso={(r) => `Turma fixada; ${r.aulas_reservadas} aula(s) reservada(s).`}>
       {turmas.carregando ? <Carregando /> : (
-        <Field label="Turma" hint="Até 2 turmas por aluno, em dias diferentes.">
+        <Field label="Turma" hint={`Até ${LIMITE_PILATES_SEMANA} turmas por aluno, em dias diferentes.`}>
           <select value={sel} onChange={(e) => setSel(e.target.value)}>
             <option value="">Escolha…</option>
             {(turmas.dados || []).map((x) => <option key={`${x.dia_semana}|${x.hora}`} value={`${x.dia_semana}|${x.hora}`}>{DIA_SEMANA_API[x.dia_semana]} às {x.hora} · {x.alunos_fixos} fixo(s){x.menor_vaga < 1 ? " · alguma aula cheia" : ""}</option>)}

@@ -367,13 +367,14 @@ BEGIN
   INSERT INTO agendamentos (paciente_id, horario_id, reposicao_de) VALUES (v_p[2], h_livre, a_lote1);
   RAISE NOTICE 'OK - paciente remarca a fisioterapia cancelada em outro horário';
 
-  -- ---------------- Pilates: 2 por semana e horário fixo (006_pilates_semanal.sql) ----------------
+  -- ---------------- Pilates: até 4 por semana e horário fixo (006_pilates_semanal.sql, 024) ----------------
   -- semana de teste: começa na segunda-feira 2099-01-12
   WITH novos AS (
     INSERT INTO horarios (modalidade, inicio, fim)
     SELECT 'PILATES', v.inicio, v.inicio + INTERVAL '1 hour'
       FROM (VALUES ('2099-01-12 07:00-03'::timestamptz), ('2099-01-12 08:00-03'),
-                   ('2099-01-13 07:00-03'), ('2099-01-14 07:00-03')) v(inicio)
+                   ('2099-01-13 07:00-03'), ('2099-01-14 07:00-03'),
+                   ('2099-01-15 07:00-03'), ('2099-01-16 07:00-03')) v(inicio)
     RETURNING id, inicio
   )
   SELECT array_agg(id ORDER BY inicio) INTO w FROM novos;
@@ -383,9 +384,11 @@ BEGIN
     format('INSERT INTO agendamentos (paciente_id, horario_id) VALUES (%L, %L)', v_p[5], w[2]),
     'neste dia', 'duas aulas de pilates no mesmo dia são recusadas');
   INSERT INTO agendamentos (paciente_id, horario_id) VALUES (v_p[5], w[3]);
+  INSERT INTO agendamentos (paciente_id, horario_id) VALUES (v_p[5], w[4]);
+  INSERT INTO agendamentos (paciente_id, horario_id) VALUES (v_p[5], w[5]);
   PERFORM pg_temp.espera_erro(
-    format('INSERT INTO agendamentos (paciente_id, horario_id) VALUES (%L, %L)', v_p[5], w[4]),
-    'Limite de 2 aulas', 'terceira aula de pilates na semana é recusada');
+    format('INSERT INTO agendamentos (paciente_id, horario_id) VALUES (%L, %L)', v_p[5], w[6]),
+    'Limite de 4 aulas', 'quinta aula de pilates na semana é recusada');
 
   -- 016: ao fixar uma turma, as aulas avulsas saem e entra a aula da turma
   v_fixo := fn_fixar_pilates(v_p[5], fn_dia_semana('2099-01-12 08:00-03'), '08:00');
@@ -417,9 +420,11 @@ BEGIN
     'neste dia da semana', 'dois fixos no mesmo dia da semana são recusados');
 
   v_fixo2 := fn_fixar_pilates(v_p[3], fn_dia_semana('2099-01-13 07:00-03'), '07:00');
+  PERFORM fn_fixar_pilates(v_p[3], fn_dia_semana('2099-01-14 07:00-03'), '07:00');
+  PERFORM fn_fixar_pilates(v_p[3], fn_dia_semana('2099-01-15 07:00-03'), '07:00');
   PERFORM pg_temp.espera_erro(
-    format('SELECT fn_fixar_pilates(%L, %s::smallint, %L)', v_p[3], fn_dia_semana('2099-01-14 07:00-03'), '07:00'),
-    'já tem 2 horários fixos', 'terceiro horário fixo é recusado');
+    format('SELECT fn_fixar_pilates(%L, %s::smallint, %L)', v_p[3], fn_dia_semana('2099-01-16 07:00-03'), '07:00'),
+    'já tem 4 horários fixos', 'quinto horário fixo é recusado');
 
   PERFORM pg_temp.espera_erro(
     format('SELECT fn_fixar_pilates(%L, %s::smallint, %L)', v_p[4], 5, '23:00'),

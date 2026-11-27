@@ -278,6 +278,15 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 023 já aplicada.'
   }
+
+  $tem024 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_fixar_pilates' AND prosrc LIKE '%4 horários fixos%'"
+  if ($tem024 -ne '1') {
+    Write-Host 'Aplicando atualização 024_pilates_ate_4_aulas.sql (até 4 aulas de pilates por semana)...'
+    Executar 'atualização 024' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '024_pilates_ate_4_aulas.sql') }
+  }
+  else {
+    Write-Host 'Atualização 024 já aplicada.'
+  }
 }
 
 # 3. Cria o banco

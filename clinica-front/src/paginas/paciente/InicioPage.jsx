@@ -67,7 +67,7 @@ export function PacienteInicioPage({ query }) {
       passo = {
         cor: "verde", titulo: "Agende suas sessões",
         texto: me.liberado_pilates && !(fixos.dados || []).length
-          ? "No pilates, primeiro escolha seus dias e horários fixos (até 2 turmas, em dias diferentes). As aulas da turma ficam reservadas para você."
+          ? "No pilates, primeiro escolha seus dias e horários fixos (até 4 turmas, em dias diferentes). As aulas da turma ficam reservadas para você."
           : "Agende suas sessões quando quiser. Avisos e respostas da clínica chegam no sininho.",
         botoes,
       };

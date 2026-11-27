@@ -6,8 +6,8 @@ import { autenticar, somente, usuarioDe } from '../middlewares/auth';
 
 /**
  * Pilates: turmas que podem ser fixadas e horários fixos dos alunos.
- * Regras (no banco): até 2 aulas regulares por semana, em dias diferentes;
- * até 2 horários fixos por aluno, de segunda a sexta.
+ * Regras (no banco): até 4 aulas regulares por semana, em dias diferentes;
+ * até 4 horários fixos por aluno, de segunda a sexta (024).
  */
 export const pilatesRoutes = Router();
 pilatesRoutes.use(autenticar);
