@@ -32,7 +32,9 @@
 :where(.alt-1000) .hora-grupo{padding:10px 0;}
 :where(.alt-1000) .hora-pacientes{gap:6px;}
 
-/* Confirmação de horário: no celular/tablet o botão fica sempre à vista */
+/* Confirmação de horário: resumo, botão e "Agora não" com espaço entre eles */
+.confirma-fixa{display:flex;flex-direction:column;gap:14px;}
+/* No celular/tablet o botão fica sempre à vista */
 @media (max-width:900px){
   .confirma-fixa{position:sticky;bottom:60px;z-index:6;display:flex;flex-direction:column;gap:8px;background:var(--creme,#faf4ee);padding:10px 0 6px;box-shadow:0 -10px 14px -6px var(--creme,#faf4ee);}
   .confirma-fixa .card-sm{padding:10px 14px;}
