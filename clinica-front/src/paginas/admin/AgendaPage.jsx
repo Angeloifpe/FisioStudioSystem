@@ -5,6 +5,7 @@ import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell } from "./AdminShell";
 import { FeriadosModal, FuncionamentoModal, NovoHorarioModal, VagasModal } from "./modais/agenda";
+import { CancelarDiaModal } from "./modais/atendimento";
 import { GET, PATCH, qs } from "../../servicos/api";
 import { DOW_LONGO, addDias, chaveDia, deChave, ehHoje, fmtDataBR, fmtHora, isoLocal, segundaDaSemana, semanaPadrao } from "../../utils/datas";
 
@@ -69,7 +70,10 @@ export function AdminAgendaPage({ query }) {
                         {ehHoje(d) && <Chip color="roxo">hoje</Chip>}
                         {fer && <Chip color="amarelo">Feriado: {fer.nome}</Chip>}
                         <span className="dia-total">{hs.length} horário{hs.length === 1 ? "" : "s"}</span>
-                        <button className="btn-text dia-ver" onClick={() => ir(`#/admin/atendimentos?data=${k}`)}>Ver atendimentos</button>
+                        <span className="dia-ver">
+                          {hs.length > 0 && <button className="btn-text dia-cancelar" onClick={() => setModal({ cancelarDia: k })}>Cancelar o dia</button>}
+                          <button className="btn-text" onClick={() => ir(`#/admin/atendimentos?data=${k}`)}>Ver atendimentos</button>
+                        </span>
                       </td>
                     </tr>
                     {hs.length === 0 && <tr className="vazio-linha"><td colSpan={5}>{fer ? "Clínica fechada neste dia." : "Nenhum horário aberto."}</td></tr>}
@@ -108,6 +112,7 @@ export function AdminAgendaPage({ query }) {
       {modal === "novo" && <NovoHorarioModal open onClose={fechar} diaInicial={semanaK} />}
       {modal === "feriados" && <FeriadosModal onClose={(r, ok) => { setModal(null); dados.recarregar(); }} />}
       {modal === "funcionamento" && <FuncionamentoModal onClose={() => setModal(null)} />}
+      {modal?.cancelarDia && <CancelarDiaModal dia={modal.cancelarDia} onClose={fechar} />}
       {modal?.vagas && <VagasModal h={modal.vagas} onClose={fechar} />}
     </AdminShell>
   );

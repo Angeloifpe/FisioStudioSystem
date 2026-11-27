@@ -276,3 +276,5 @@
 .radio-card.selected .radio-dot{border-color:var(--primaria);}
 .radio-dot .inner{width:10px;height:10px;border-radius:50%;background:var(--primaria);}
 
+.btn-danger{background:#c24b4b;border-color:#c24b4b;color:#fff;}
+.btn-danger:hover{background:#a83b3b;}

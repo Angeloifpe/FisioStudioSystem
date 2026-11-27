@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { SeletorDia } from "../../componentes/agendamento";
-import { Button, Carregando, Chip, ErroBox, ModChip, StatusChip, Vazio } from "../../componentes/basicos";
+import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/basicos";
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
-import { AdminShell, ChipPrazo, QueixaResumo } from "./AdminShell";
+import { AdminShell, QueixaResumo } from "./AdminShell";
 
-import { AgendarPeloAdminModal, RemarcarAdminModal } from "./modais/agendamento";
-import { CancelarAtendimentoModal, CancelarDiaModal, ConcluirAvaliacaoModal, PagamentoModal, RegistroModal } from "./modais/atendimento";
+import { AgendarPeloAdminModal } from "./modais/agendamento";
+import { RegistroModal } from "./modais/atendimento";
 import { GET, POST, qs } from "../../servicos/api";
 import { PARA } from "../../utils/constantes";
 import { chaveDia, deChave, ehHoje, fmtDiaLongo, fmtHora } from "../../utils/datas";
@@ -32,7 +32,7 @@ export function AdminAtendimentosPage({ query }) {
   }
 
   async function presenca(a, compareceu) {
-    try { await POST(`/agendamentos/${a.id}/presenca`, { compareceu }); toast(compareceu ? `Presença de ${primeiroNome(a.nome_completo)} registrada.` : `Falta de ${primeiroNome(a.nome_completo)} registrada.`); lista.recarregar(); }
+    try { await POST(`/agendamentos/${a.id}/presenca`, { compareceu }); toast(compareceu ? `${primeiroNome(a.nome_completo)} compareceu: consulta realizada registrada.` : `Falta de ${primeiroNome(a.nome_completo)} registrada.`); lista.recarregar(); }
     catch (x) { toast(x.message, true); }
   }
 
@@ -41,7 +41,6 @@ export function AdminAtendimentosPage({ query }) {
       <div className="page-title">
         <div><h1>Atendimentos</h1><p>{fmtDiaLongo(deChave(dia))}{ehHoje(deChave(dia)) ? " · hoje" : ""}</p></div>
         <div className="actions">
-          <Button variant="outline" size="sm" onClick={() => setModal({ tipo: "cancelarDia" })}>Cancelar o dia</Button>
           <Button size="sm" onClick={() => setModal({ tipo: "agendar" })}>Agendar paciente</Button>
         </div>
       </div>
@@ -68,51 +67,43 @@ export function AdminAtendimentosPage({ query }) {
         )}
       </div>
 
-      {modal?.tipo === "avaliacao" && <ConcluirAvaliacaoModal a={modal.a} onClose={fechar} />}
-      {modal?.tipo === "pagamento" && <PagamentoModal a={modal.a} onClose={fechar} />}
-      {modal?.tipo === "cancelar" && <CancelarAtendimentoModal a={modal.a} onClose={fechar} />}
-      {modal?.tipo === "remarcar" && <RemarcarAdminModal a={modal.a} onClose={fechar} />}
-      {modal?.tipo === "registro" && <RegistroModal pacienteId={modal.a.paciente_id} agendamento={modal.a} onClose={fechar} />}
-      
-      {modal?.tipo === "cancelarDia" && <CancelarDiaModal dia={dia} onClose={fechar} />}
+      {modal?.tipo === "registro" && (
+        <RegistroModal pacienteId={modal.a.paciente_id} agendamento={modal.a} onClose={fechar}
+          registro={modal.a.registro_id ? { id: modal.a.registro_id, data_atendimento: modal.a.registro_data, observacoes: modal.a.registro_observacoes } : undefined} />
+      )}
       {modal?.tipo === "agendar" && <AgendarPeloAdminModal diaInicial={dia} onClose={fechar} />}
     </AdminShell>
   );
 }
 
-/** Uma linha da tabela: paciente, atendimento, situação e ações. */
+/**
+ * Uma linha da tabela. Situação: só "Compareceu" ou "Faltou" (o que a clínica
+ * marcou) ou "—". Ações: Compareceu, Faltou e Registrar evolução.
+ */
 function LinhaAtendimento({ a, setModal, presenca }) {
-  const comecou = new Date(a.inicio) <= new Date();
-  const ativo = ["AGENDADO", "CANCELAMENTO_SOLICITADO"].includes(a.status);
+  const cancelado = a.status === "CANCELADO" || a.status === "CANCELAMENTO_SOLICITADO";
+  const situacao = a.status === "REALIZADO" ? <Chip color="verde">Compareceu</Chip> : a.status === "FALTA" ? <Chip color="vermelho">Faltou</Chip> : <span className="muted">—</span>;
   return (
-    <div className={`atend-linha ${a.status === "CANCELADO" ? "cancelada" : ""}`}>
+    <div className={`atend-linha ${cancelado ? "cancelada" : ""}`}>
       <div className="atend-paciente">
         <a href={`#/admin/pacientes/${a.paciente_id}`} className="hora-nome">{a.nome_completo}</a>
-        {a.motivo_cancelamento && <span className="muted" style={{ fontSize: 12 }}>Motivo: {a.motivo_cancelamento}</span>}
-        {a.modalidade === "AVALIACAO" && <QueixaResumo compacto queixa={a.queixa_principal} inicio={a.queixa_inicio_sintomas} diagnostico={a.diagnostico_clinico} semDiagnostico={a.sem_diagnostico} />}
+        {cancelado && <span className="muted" style={{ fontSize: 12 }}>Cancelado{a.motivo_cancelamento ? `: ${a.motivo_cancelamento}` : ""}</span>}
+        {a.modalidade === "AVALIACAO" && !cancelado && <QueixaResumo compacto queixa={a.queixa_principal} inicio={a.queixa_inicio_sintomas} diagnostico={a.diagnostico_clinico} semDiagnostico={a.sem_diagnostico} />}
       </div>
       <div className="hora-tipo">
         {a.avaliacao_para ? <Chip color="amarelo">Avaliação de {PARA[a.avaliacao_para]}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
         {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
         {a.fixo_id && <Chip color="roxo">Fixo</Chip>}
       </div>
-      <div className="hora-status">
-        <StatusChip status={a.status} /><ChipPrazo a={a} />
-        {a.experimental && a.pago_em && <Chip color="verde">Pago ({a.forma_pagamento === "PIX" ? "Pix" : "app"})</Chip>}
-        {a.presenca_confirmada_em && a.status === "AGENDADO" && <Chip color="verde">Confirmou presença</Chip>}
-      </div>
+      <div className="hora-status">{situacao}</div>
       <div className="ag-acoes atend-acoes">
-        {a.status === "AGENDADO" && a.modalidade === "AVALIACAO" && (comecou
-          ? <Button size="sm" onClick={() => setModal({ tipo: "avaliacao", a })}>Concluir avaliação</Button>
-          : <span className="muted" style={{ fontSize: 12 }}>Concluir avaliação depois do início</span>)}
-        {a.modalidade !== "AVALIACAO" && ["AGENDADO", "REALIZADO", "FALTA"].includes(a.status) && (comecou ? <>
-          {a.status !== "REALIZADO" && <Button size="sm" variant="outline" onClick={() => presenca(a, true)}>Presença</Button>}
-          {a.status !== "FALTA" && <Button size="sm" variant="danger-outline" onClick={() => presenca(a, false)}>Falta</Button>}
-        </> : <span className="muted" style={{ fontSize: 12 }}>Presença e falta depois do início</span>)}
-        {a.experimental && !a.pago_em && a.status === "AGENDADO" && <Button size="sm" variant="outline" onClick={() => setModal({ tipo: "pagamento", a })}>Registrar pagamento</Button>}
-        {ativo && <Button size="sm" variant="text" onClick={() => setModal({ tipo: "remarcar", a })}>Remarcar</Button>}
-        {a.status === "AGENDADO" && <Button size="sm" variant="text" onClick={() => setModal({ tipo: "cancelar", a })}>Cancelar</Button>}
-        {a.status === "REALIZADO" && a.modalidade !== "AVALIACAO" && <Button size="sm" variant="text" onClick={() => setModal({ tipo: "registro", a })}>Registrar evolução</Button>}
+        {!cancelado && <>
+          <Button size="sm" variant={a.status === "REALIZADO" ? "primary" : "outline"} aria-pressed={a.status === "REALIZADO"}
+            onClick={() => a.status !== "REALIZADO" && presenca(a, true)}>Compareceu</Button>
+          <Button size="sm" variant={a.status === "FALTA" ? "danger" : "danger-outline"} aria-pressed={a.status === "FALTA"}
+            onClick={() => a.status !== "FALTA" && presenca(a, false)}>Faltou</Button>
+          <Button size="sm" variant="text" onClick={() => setModal({ tipo: "registro", a })}>{a.registro_id ? "Ver evolução" : "Registrar evolução"}</Button>
+        </>}
       </div>
     </div>
   );

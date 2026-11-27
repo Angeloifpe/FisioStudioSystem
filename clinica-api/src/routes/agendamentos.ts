@@ -321,11 +321,14 @@ agendamentosRoutes.get('/', somente('ADMIN'), async (req, res) => {
   const agendamentos = await query(
     `SELECT ${camposAgendamento}, p.nome_completo, p.telefone, p.situacao,
             q.queixa_principal, to_char(q.inicio_sintomas, 'YYYY-MM-DD') AS queixa_inicio_sintomas,
-            q.diagnostico_clinico, q.sem_diagnostico
+            q.diagnostico_clinico, q.sem_diagnostico,
+            r.id AS registro_id, r.observacoes AS registro_observacoes,
+            to_char(r.data_atendimento, 'YYYY-MM-DD') AS registro_data
        FROM agendamentos a
        JOIN horarios h  ON h.id = a.horario_id
        JOIN pacientes p ON p.id = a.paciente_id
        LEFT JOIN queixas_pacientes q ON q.paciente_id = a.paciente_id
+       LEFT JOIN registros_atendimento r ON r.agendamento_id = a.id
       WHERE (h.inicio AT TIME ZONE $1)::date = COALESCE($2::date, (now() AT TIME ZONE $1)::date)
         AND ($3::status_agendamento IS NULL OR a.status = $3)
       ORDER BY h.inicio, p.nome_completo`,
