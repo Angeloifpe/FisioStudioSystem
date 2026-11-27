@@ -17,7 +17,7 @@ export function EscolherHorario({ modalidade, diasAFrente = 60, onConfirmar, tex
     .map((h) => ({ chave: h.id, inicio: h.inicio, extra: h.capacidade > 1 ? `${h.vagas_restantes} vaga${h.vagas_restantes === 1 ? "" : "s"}` : null }));
   const escolhido = lista.find((h) => h.id === sel);
   return (
-    <div className="cols">
+    <div className="cols cols-escolha">
       <div className="col">
         <ErroBox erro={horarios.erro} onTentar={horarios.recarregar} />
         <CalendarioMes disponiveis={dias} selecionado={dia} onSelecionar={(k) => { setDia(k); setSel(null); }} carregando={horarios.carregando} />
