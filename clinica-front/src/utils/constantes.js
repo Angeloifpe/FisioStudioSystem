@@ -15,6 +15,14 @@ export const STATUS = {
   FALTA: ["Falta", "vermelho"],
 };
 
+/** Quem assina os documentos (evolução, termos, contratos). */
+export const PROFISSIONAL = {
+  nome: "Dra. Amária Emanuelle L. Calado",
+  cargo: "Fisioterapeuta",
+  crefito: "CREFITO 244191F",
+  cidade: "Sanharó/PE",
+};
+
 export const SITUACAO = {
   AGUARDANDO_AVALIACAO: ["Aguardando avaliação", "lilas"],
   LIBERADO: ["Liberado(a)", "verde"],

@@ -9,11 +9,12 @@ import { fmtDataBR } from "../../utils/datas";
 // ===========================================================================
 export const ABAS_ADMIN = [
   { key: "painel", label: "Painel", href: "#/admin", icon: <Icon.Home /> },
-  { key: "atendimentos", label: "Atendimentos", href: "#/admin/atendimentos", icon: <Icon.Clock /> },
+  { key: "atendimentos", label: "Atendimentos", curto: "Atendim.", href: "#/admin/atendimentos", icon: <Icon.Clock /> },
   { key: "pedidos", label: "Pedidos", href: "#/admin/pedidos", icon: <Icon.Inbox /> },
   { key: "pacientes", label: "Pacientes", href: "#/admin/pacientes", icon: <Icon.User /> },
   { key: "agenda", label: "Agenda", href: "#/admin/agenda", icon: <Icon.Calendar /> },
-  { key: "evolucao", label: "Evolução", href: "#/admin/evolucao", icon: <Icon.Doc /> },
+  // Documentos (evolução, contratos e termos); no Figma a aba se chama "Evolução" na web e "Docs" no celular
+  { key: "documentos", label: "Evolução", curto: "Docs", href: "#/admin/documentos", icon: <Icon.Doc /> },
 ];
 
 export function AdminShell({ ativa, children }) {
@@ -23,7 +24,7 @@ export function AdminShell({ ativa, children }) {
     <div style={{ display: "flex", flexDirection: "column", minHeight: "var(--tela-h)" }}>
       <AppBar nome={nome} tabs={ABAS_ADMIN} ativa={ativa} />
       <div className="page-content container" style={{ flex: 1 }}>{children}</div>
-      <NavInferior itens={ABAS_ADMIN.filter((a) => a.key !== "evolucao")} ativa={ativa} />
+      <NavInferior itens={ABAS_ADMIN} ativa={ativa} />
     </div>
   );
 }

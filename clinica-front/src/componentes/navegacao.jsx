@@ -100,7 +100,7 @@ export function AppBar({ nome, tabs, ativa, chip }) {
 export function NavInferior({ itens, ativa }) {
   return (
     <div className="mobile-admin-nav">
-      {itens.map((it) => <a key={it.key} href={it.href} className={ativa === it.key ? "active" : ""}>{it.icon}<span>{it.label}</span></a>)}
+      {itens.map((it) => <a key={it.key} href={it.href} className={ativa === it.key ? "active" : ""}>{it.icon}<span>{it.curto || it.label}</span></a>)}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { Redirecionar } from "./componentes/Redirecionar";
 import { AppCtx, ir, useApp } from "./componentes/contexto";
 import { AdminAgendaPage } from "./paginas/admin/AgendaPage";
 import { AdminAtendimentosPage } from "./paginas/admin/AtendimentosPage";
+import { AdminDocumentosPage } from "./paginas/admin/DocumentosPage";
 import { AdminEvolucaoPage } from "./paginas/admin/EvolucaoPage";
 import { AdminPacienteDetalhePage } from "./paginas/admin/PacienteDetalhePage";
 import { AdminPacientesPage } from "./paginas/admin/PacientesPage";
@@ -115,6 +116,7 @@ export function App() {
     else if (p1 === "pacientes") pagina = <AdminPacientesPage query={rota.query} />;
     else if (p1 === "agenda") pagina = <AdminAgendaPage query={rota.query} />;
     else if (p1 === "evolucao") pagina = <AdminEvolucaoPage query={rota.query} />;
+    else if (p1 === "documentos") pagina = <AdminDocumentosPage query={rota.query} />;
     else pagina = <NaoEncontrada />;
   } else pagina = <NaoEncontrada />;
 
