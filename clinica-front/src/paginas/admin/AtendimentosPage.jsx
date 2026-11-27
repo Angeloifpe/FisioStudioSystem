@@ -8,7 +8,7 @@ import { AdminShell } from "./AdminShell";
 import { AgendarPeloAdminModal } from "./modais/agendamento";
 import { RegistroModal } from "./modais/atendimento";
 import { GET, POST, qs } from "../../servicos/api";
-import { PARA } from "../../utils/constantes";
+import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { chaveDia, deChave, ehHoje, fmtDiaLongo, fmtHora } from "../../utils/datas";
 import { primeiroNome } from "../../utils/formatos";
 
@@ -90,7 +90,7 @@ function LinhaAtendimento({ a, setModal, presenca }) {
         {cancelado && <span className="muted" style={{ fontSize: 12 }}>Cancelado{a.motivo_cancelamento ? `: ${a.motivo_cancelamento}` : ""}</span>}
       </div>
       <div className="hora-tipo">
-        {a.avaliacao_para ? <Chip color="amarelo">Avaliação de {PARA[a.avaliacao_para]}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
+        {a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
         {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
         {a.fixo_id && <Chip color="roxo">Fixo</Chip>}
       </div>

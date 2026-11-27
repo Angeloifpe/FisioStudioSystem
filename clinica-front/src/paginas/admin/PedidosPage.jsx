@@ -3,13 +3,13 @@ import { Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/bas
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell, ChipPrazo } from "./AdminShell";
 import { GET } from "../../servicos/api";
-import { PARA } from "../../utils/constantes";
+import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { fmtQuando, fmtRelativo } from "../../utils/datas";
 
 // ---------- Pedidos: cancelamentos e remarcações feitos pelos pacientes ----------
 // O paciente cancela ou remarca direto; o sistema só registra e a clínica acompanha aqui.
 function Atendimento({ c }) {
-  return c.avaliacao_para ? <Chip color="amarelo">Avaliação de {PARA[c.avaliacao_para]}</Chip> : <ModChip mod={c.modalidade} experimental={c.experimental} />;
+  return c.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(c.avaliacao_para)}</Chip> : <ModChip mod={c.modalidade} experimental={c.experimental} />;
 }
 
 function TabelaPedidos({ titulo, lista, vazio, remarcacao }) {

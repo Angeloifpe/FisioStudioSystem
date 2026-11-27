@@ -1,4 +1,4 @@
-import { MOD, PARA } from "../../utils/constantes";
+import { MOD, PARA, nomeAvaliacao } from "../../utils/constantes";
 import { fmtDiaLongo, fmtHora } from "../../utils/datas";
 
 export function regrasPaciente(me, meus) {
@@ -34,7 +34,7 @@ export function nomeAtendimento(a) {
 
 export const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export const descAtendimento = (a) => `${a.avaliacao_para ? `Avaliação de ${PARA[a.avaliacao_para]}` : a.experimental ? "Aula experimental" : MOD[a.modalidade]} · ${fmtDiaLongo(a.inicio)} às ${fmtHora(a.inicio)}`;
+export const descAtendimento = (a) => `${a.avaliacao_para ? nomeAvaliacao(a.avaliacao_para) : a.experimental ? "Aula experimental" : MOD[a.modalidade]} · ${fmtDiaLongo(a.inicio)} às ${fmtHora(a.inicio)}`;
 
 /**
  * Lista de dias e horários livres para remarcar. Se houver horário livre no mesmo

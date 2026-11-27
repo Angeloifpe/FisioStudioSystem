@@ -148,3 +148,10 @@
 .inicio-semana-filtro .seletor-dia{flex-wrap:wrap;}
 /* Home do paciente: coluna lateral com um card por modalidade */
 .inicio-lado{display:flex;flex-direction:column;gap:20px;}
+
+/* Ficha do paciente: tabela para fixar turma de pilates (dias x horários) */
+.fixar-tabela{max-height:calc(var(--tela-h) - 330px);overflow:auto;}
+.fixar-tabela .table th,.fixar-tabela .table td{text-align:center;padding:6px;}
+.fixar-tabela .table th:first-child,.fixar-tabela .table td:first-child{text-align:left;}
+.fixar-tabela .turma-btn{width:100%;min-width:76px;justify-content:center;flex-direction:column;gap:0;padding:6px 8px;}
+.fixar-tabela .turma-btn small{font-size:11px;}

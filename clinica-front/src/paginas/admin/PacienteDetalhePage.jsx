@@ -8,7 +8,7 @@ import { AgendarPeloAdminModal } from "./modais/agendamento";
 import { RegistroModal } from "./modais/atendimento";
 import { EditarPacienteModal, FixarTurmaAdminModal, LiberarAvaliacaoModal, SituacaoModal } from "./modais/paciente";
 import { DEL, GET } from "../../servicos/api";
-import { LIMITE_PILATES_SEMANA, PARA } from "../../utils/constantes";
+import { LIMITE_PILATES_SEMANA, PARA, nomeAvaliacao } from "../../utils/constantes";
 import { DIA_SEMANA_API, chaveDia, fmtDataBR, fmtDiaCurto, fmtHora } from "../../utils/datas";
 import { fmtCPF, fmtTel } from "../../utils/formatos";
 
@@ -147,7 +147,7 @@ export function AdminPacienteDetalhePage({ id }) {
                 <div className="lista-simples">
                   {p.avaliacoes.map((av) => (
                     <div key={av.id} style={{ padding: "12px 0" }}>
-                      <div className="ag-tags"><span style={{ fontWeight: 600 }}>Avaliação de {PARA[av.avaliacao_para] || "—"}</span><span className="muted" style={{ fontSize: 13 }}>{fmtDataBR(chaveDia(av.data_avaliacao))}</span></div>
+                      <div className="ag-tags"><span style={{ fontWeight: 600 }}>{nomeAvaliacao(av.avaliacao_para)}</span><span className="muted" style={{ fontSize: 13 }}>{fmtDataBR(chaveDia(av.data_avaliacao))}</span></div>
                       {av.observacoes && <p style={{ fontSize: 14, marginTop: 6 }}>{av.observacoes}</p>}
                     </div>
                   ))}
@@ -241,7 +241,7 @@ function SituacaoPaciente({ p }) {
     { quando: p.criado_em, titulo: "Cadastro", para: "AGUARDANDO_AVALIACAO" },
     ...p.avaliacoes.map((av) => ({
       quando: av.data_avaliacao,
-      titulo: `Avaliação de ${PARA[av.avaliacao_para] || "—"}`,
+      titulo: nomeAvaliacao(av.avaliacao_para),
       para: av.resultado === "LIBERADO" ? "LIBERADO" : "NAO_LIBERADO",
       texto: av.observacoes,
     })),

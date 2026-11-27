@@ -3,7 +3,7 @@ import { Button, Chip, ModChip, StatusChip } from "../../componentes/basicos";
 import { CancelarModal } from "./CancelarModal";
 import { RemarcarModal } from "./RemarcarModal";
 import { nomeAtendimento } from "./regras";
-import { PARA } from "../../utils/constantes";
+import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { fmtDiaCurto, fmtDiaLongo, fmtHora } from "../../utils/datas";
 
 // ---------- Ações de um atendimento do paciente ----------
@@ -40,7 +40,7 @@ export function ItemAtendimento({ a, acoes }) {
       <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDiaCurto(a.inicio)}</div></div>
       <div className="ag-info">
         <div className="ag-tags">
-          {a.avaliacao_para ? <Chip color="amarelo">Avaliação de {PARA[a.avaliacao_para]}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
+          {a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
           {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
           {a.fixo_id && <Chip color="roxo">Turma fixa</Chip>}
           <StatusChip status={a.status} />

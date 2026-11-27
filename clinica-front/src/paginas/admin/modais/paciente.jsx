@@ -117,18 +117,56 @@ export function LiberarAvaliacaoModal({ p, onClose }) {
 
 export function FixarTurmaAdminModal({ p, onClose }) {
   const turmas = useCarregar(() => GET("/pilates/turmas"), []);
-  const [sel, setSel] = useState("");
-  const t = (turmas.dados || []).find((x) => `${x.dia_semana}|${x.hora}` === sel);
+  const fixos = useCarregar(() => GET(`/pilates/fixos?paciente_id=${p.id}`), [p.id]);
+  const [sel, setSel] = useState(null);
+  const todas = turmas.dados || [];
+  const meus = fixos.dados || [];
+  const diasComTurma = new Set(meus.map((f) => f.dia_semana));
+  const noLimite = meus.length >= LIMITE_PILATES_SEMANA;
+  // Só aparecem as turmas que o aluno pode fixar: dia sem turma dele e com vaga em todas as aulas
+  const pode = (x) => !noLimite && !diasComTurma.has(x.dia_semana) && x.menor_vaga >= 1;
+  const dias = [1, 2, 3, 4, 5].filter((d) => todas.some((x) => x.dia_semana === d && pode(x)));
+  const horas = [...new Set(todas.map((x) => x.hora))].sort();
+  const t = sel && todas.find((x) => x.dia_semana === sel.dia && x.hora === sel.hora);
+  const algumaLivre = todas.some(pode);
   return (
-    <ModalAcao open onClose={onClose} title="Fixar turma de pilates" subtitle={p.nome_completo} textoBotao="Fixar turma" desabilitar={!t}
+    <ModalAcao open onClose={onClose} wide title="Fixar turma de pilates" subtitle={p.nome_completo} textoBotao="Fixar turma" desabilitar={!t}
       acao={() => POST("/pilates/fixos", { paciente_id: p.id, dia_semana: t.dia_semana, hora: t.hora })} sucesso={(r) => `Turma fixada; ${r.aulas_reservadas} aula(s) reservada(s).`}>
-      {turmas.carregando ? <Carregando /> : (
-        <Field label="Turma" hint={`Até ${LIMITE_PILATES_SEMANA} turmas por aluno, em dias diferentes.`}>
-          <select value={sel} onChange={(e) => setSel(e.target.value)}>
-            <option value="">Escolha…</option>
-            {(turmas.dados || []).map((x) => <option key={`${x.dia_semana}|${x.hora}`} value={`${x.dia_semana}|${x.hora}`}>{DIA_SEMANA_API[x.dia_semana]} às {x.hora} · {x.alunos_fixos} fixo(s){x.menor_vaga < 1 ? " · alguma aula cheia" : ""}</option>)}
-          </select>
-        </Field>
+      {(turmas.carregando || fixos.carregando) && !(turmas.dados && fixos.dados) ? <Carregando /> : (
+        <>
+          <p className="muted" style={{ fontSize: 13 }}>Até {LIMITE_PILATES_SEMANA} turmas por aluno, em dias diferentes. Aparecem só as turmas com vaga nos dias em que o aluno ainda não tem turma.</p>
+          {!noLimite && meus.length > 0 && <p style={{ fontSize: 13 }}>Já tem turma: {meus.map((f) => `${DIA_SEMANA_API[f.dia_semana]} às ${f.hora}`).join(" · ")}</p>}
+          {noLimite && <div className="aviso-box">O aluno já tem {LIMITE_PILATES_SEMANA} turmas fixas. Para trocar, remova uma antes.</div>}
+          {!noLimite && !algumaLivre && <div className="aviso-box">Nenhuma turma disponível para este aluno.</div>}
+          {!noLimite && algumaLivre && (
+            <div className="table-wrap fixar-tabela">
+              <table className="table">
+                <thead><tr><th>Horário</th>{dias.map((d) => <th key={d}>{DIA_SEMANA_API[d]}</th>)}</tr></thead>
+                <tbody>
+                  {horas.filter((h) => dias.some((d) => { const x = todas.find((y) => y.dia_semana === d && y.hora === h); return x && pode(x); })).map((h) => (
+                    <tr key={h}>
+                      <td data-label="Horário" style={{ fontWeight: 600 }}>{h}</td>
+                      {dias.map((d) => {
+                        const x = todas.find((y) => y.dia_semana === d && y.hora === h);
+                        const escolhida = sel && sel.dia === d && sel.hora === h;
+                        return (
+                          <td key={d} data-label={DIA_SEMANA_API[d]}>
+                            {x && pode(x) ? (
+                              <button type="button" className={`turma-btn ${escolhida ? "selected" : ""}`} onClick={() => setSel({ dia: d, hora: h })}>
+                                <strong>{h}</strong><small>{x.menor_vaga} vaga{x.menor_vaga === 1 ? "" : "s"}</small>
+                              </button>
+                            ) : null}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {t && <p style={{ fontSize: 14 }}>Escolhida: <strong>{DIA_SEMANA_API[t.dia_semana]}-feira às {t.hora}</strong></p>}
+        </>
       )}
     </ModalAcao>
   );

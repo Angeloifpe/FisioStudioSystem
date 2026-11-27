@@ -5,7 +5,7 @@ import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell, ChipPrazo } from "./AdminShell";
 import { NovoHorarioModal } from "./modais/agenda";
 import { GET, qs } from "../../servicos/api";
-import { PARA } from "../../utils/constantes";
+import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { chaveDia, fmtDiaLongo, fmtHora, segundaDaSemana } from "../../utils/datas";
 
 // ---------- Painel ----------
@@ -67,7 +67,7 @@ export function AdminPainelPage() {
                   {g.itens.map((a) => (
                     <div key={a.id} className="hora-linha">
                       <a className="hora-nome" href={`#/admin/pacientes/${a.paciente_id}`}>{a.nome_completo}</a>
-                      <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">Avaliação de {PARA[a.avaliacao_para]}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}</span>
+                      <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}</span>
                       <span className="hora-status"><StatusChip status={a.status} /><ChipPrazo a={a} /></span>
                     </div>
                   ))}

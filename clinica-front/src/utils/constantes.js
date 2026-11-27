@@ -6,6 +6,9 @@ export const MOD = { AVALIACAO: "Avaliação", FISIOTERAPIA: "Fisioterapia", PIL
 export const MOD_COR = { AVALIACAO: "amarelo", FISIOTERAPIA: "azul", PILATES: "roxo" };
 
 export const PARA = { PILATES: "pilates", FISIOTERAPIA: "fisioterapia", AMBAS: "pilates e fisioterapia" };
+/** Primeiro atendimento: pilates é aula experimental; só a fisioterapia tem avaliação. */
+export const NOME_AVALIACAO = { PILATES: "Aula experimental de pilates", FISIOTERAPIA: "Avaliação de fisioterapia", AMBAS: "Aula experimental de pilates e avaliação de fisioterapia" };
+export const nomeAvaliacao = (para) => NOME_AVALIACAO[para] || "Avaliação";
 
 export const STATUS = {
   AGENDADO: ["Agendado", "cinza"],

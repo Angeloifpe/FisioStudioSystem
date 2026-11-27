@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ModalAcao } from "../../../componentes/Modal";
 import { Field } from "../../../componentes/basicos";
 import { PATCH, POST } from "../../../servicos/api";
-import { MOD, PARA } from "../../../utils/constantes";
+import { MOD, PARA, nomeAvaliacao } from "../../../utils/constantes";
 import { chaveDia, deChave, fmtDiaLongo, fmtQuando } from "../../../utils/datas";
 import { primeiroNome } from "../../../utils/formatos";
 
@@ -12,7 +12,7 @@ export function ConcluirAvaliacaoModal({ a, onClose }) {
   const [liberarPara, setLiberarPara] = useState("AMBAS");
   const ambas = a.avaliacao_para === "AMBAS" || !a.avaliacao_para;
   return (
-    <ModalAcao open onClose={onClose} title="Concluir avaliação" subtitle={`${a.nome_completo} · avaliação de ${PARA[a.avaliacao_para] || "—"} · ${fmtQuando(a.inicio)}`}
+    <ModalAcao open onClose={onClose} title="Concluir avaliação" subtitle={`${a.nome_completo} · ${nomeAvaliacao(a.avaliacao_para).toLowerCase()} · ${fmtQuando(a.inicio)}`}
       textoBotao="Concluir avaliação"
       acao={() => POST(`/agendamentos/${a.id}/avaliacao`, { resultado, observacoes: obs.trim() || undefined, liberar_para: ambas && resultado === "LIBERADO" && liberarPara !== "AMBAS" ? liberarPara : undefined })}
       sucesso={`Avaliação concluída. ${primeiroNome(a.nome_completo)} foi avisado(a).`}>
