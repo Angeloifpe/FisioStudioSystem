@@ -5,6 +5,7 @@ import { conexaoPorRequisicao, pool } from './db';
 import { ErroHttp, tratarErros } from './erros';
 import { agendamentosRoutes } from './routes/agendamentos';
 import { alertasRoutes } from './routes/alertas';
+import { documentosRoutes } from './routes/documentos';
 import { authRoutes } from './routes/auth';
 import { feriadosRoutes } from './routes/feriados';
 import { horariosRoutes } from './routes/horarios';
@@ -41,7 +42,7 @@ app.get('/', (_req, res) => {
     status: 'no ar',
     pagina_de_testes: '/teste',
     saude: '/saude',
-    rotas: ['/auth', '/pacientes', '/horarios', '/agendamentos', '/pilates', '/feriados', '/registros', '/notificacoes', '/alertas', '/queixa'],
+    rotas: ['/auth', '/pacientes', '/horarios', '/agendamentos', '/pilates', '/feriados', '/registros', '/notificacoes', '/alertas', '/queixa', '/documentos'],
     documentacao: 'Veja o README.md da pasta clinica-api',
   });
 });
@@ -62,6 +63,7 @@ app.use('/notificacoes', notificacoesRoutes);
 app.use('/pilates', pilatesRoutes);
 app.use('/feriados', feriadosRoutes);
 app.use('/queixa', queixaRoutes);
+app.use('/documentos', documentosRoutes);
 
 app.use(() => {
   throw new ErroHttp(404, 'Rota não encontrada');

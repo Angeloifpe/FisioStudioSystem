@@ -23,6 +23,7 @@ type Modalidade = 'AVALIACAO' | 'FISIOTERAPIA' | 'PILATES';
 async function limpar(c: PoolClient) {
   const ids = `SELECT p.id FROM pacientes p JOIN usuarios u ON u.id = p.usuario_id WHERE u.email LIKE '%' || $1`;
   await c.query(`DELETE FROM notificacoes WHERE paciente_id IN (${ids})`, [DOMINIO]);
+  await c.query(`DELETE FROM documentos WHERE paciente_id IN (${ids})`, [DOMINIO]);
   await c.query(`DELETE FROM registros_atendimento WHERE paciente_id IN (${ids})`, [DOMINIO]);
   await c.query(`DELETE FROM avaliacoes WHERE paciente_id IN (${ids})`, [DOMINIO]);
   await c.query(`DELETE FROM mudancas_situacao WHERE paciente_id IN (${ids})`, [DOMINIO]);
