@@ -160,3 +160,4 @@
 .horarios-semana{display:flex;flex-direction:column;gap:10px;}
 .horarios-semana-nav{display:flex;align-items:center;gap:10px;}
 .horarios-semana-nav strong{font-size:14px;}
+.btn-text.btn-text-perigo{color:var(--vermelho,#a33a3a);}
