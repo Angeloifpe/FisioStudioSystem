@@ -3,7 +3,7 @@ import { SeletorDia } from "../../componentes/agendamento";
 import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/basicos";
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
-import { AdminShell, QueixaResumo } from "./AdminShell";
+import { AdminShell } from "./AdminShell";
 
 import { AgendarPeloAdminModal } from "./modais/agendamento";
 import { RegistroModal } from "./modais/atendimento";
@@ -88,7 +88,6 @@ function LinhaAtendimento({ a, setModal, presenca }) {
       <div className="atend-paciente">
         <a href={`#/admin/pacientes/${a.paciente_id}`} className="hora-nome">{a.nome_completo}</a>
         {cancelado && <span className="muted" style={{ fontSize: 12 }}>Cancelado{a.motivo_cancelamento ? `: ${a.motivo_cancelamento}` : ""}</span>}
-        {a.modalidade === "AVALIACAO" && !cancelado && <QueixaResumo compacto queixa={a.queixa_principal} inicio={a.queixa_inicio_sintomas} diagnostico={a.diagnostico_clinico} semDiagnostico={a.sem_diagnostico} />}
       </div>
       <div className="hora-tipo">
         {a.avaliacao_para ? <Chip color="amarelo">Avaliação de {PARA[a.avaliacao_para]}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}

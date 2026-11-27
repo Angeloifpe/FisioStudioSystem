@@ -88,7 +88,7 @@ export function FisioterapiaPage() {
     if (ok) { toast(`Fisioterapia marcada para ${fmtQuando(x.inicio)}.`); ir("#/paciente"); }
   }
   if (me && !me.liberado_fisioterapia) {
-    return <PacienteShell ativa="fisioterapia"><div className="card" style={{ maxWidth: 620 }}><h3>Você ainda não foi liberado(a) para fisioterapia</h3><p className="muted" style={{ margin: "8px 0 16px" }}>Faça a avaliação de fisioterapia primeiro.</p><Button variant="outline" onClick={() => ir("#/paciente")}>Voltar</Button></div></PacienteShell>;
+    return <PacienteShell ativa="fisioterapia"><div className="card" style={{ maxWidth: 620 }}><h3>Você ainda não está matriculado(a) na fisioterapia</h3><p className="muted" style={{ margin: "8px 0 16px" }}>Faça a avaliação de fisioterapia primeiro.</p><Button variant="outline" onClick={() => ir("#/paciente")}>Voltar</Button></div></PacienteShell>;
   }
   return (
     <PacienteShell ativa="fisioterapia">

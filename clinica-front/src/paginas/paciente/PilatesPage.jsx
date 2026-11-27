@@ -20,7 +20,7 @@ export function PilatesPage() {
   const porDia = [1, 2, 3, 4, 5].map((d) => ({ d, lista: (turmas.dados || []).filter((t) => t.dia_semana === d) })).filter((x) => x.lista.length);
 
   if (me && !me.liberado_pilates) {
-    return <PacienteShell ativa="pilates"><div className="card" style={{ maxWidth: 620 }}><h3>Você ainda não foi liberado(a) para o pilates</h3><p className="muted" style={{ margin: "8px 0 16px" }}>Faça a avaliação de pilates primeiro.</p><Button variant="outline" onClick={() => ir("#/paciente")}>Voltar</Button></div></PacienteShell>;
+    return <PacienteShell ativa="pilates"><div className="card" style={{ maxWidth: 620 }}><h3>Você ainda não está matriculado(a) no pilates</h3><p className="muted" style={{ margin: "8px 0 16px" }}>Faça a avaliação de pilates primeiro.</p><Button variant="outline" onClick={() => ir("#/paciente")}>Voltar</Button></div></PacienteShell>;
   }
   return (
     <PacienteShell ativa="pilates">

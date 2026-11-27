@@ -147,7 +147,7 @@ export function AdminPacienteDetalhePage({ id }) {
                 <div className="lista-simples">
                   {p.avaliacoes.map((av) => (
                     <div key={av.id} style={{ padding: "12px 0" }}>
-                      <div className="ag-tags"><Chip color={av.resultado === "LIBERADO" ? "verde" : "vermelho"}>{av.resultado === "LIBERADO" ? "Liberado" : "Não liberado"}</Chip><span style={{ fontWeight: 600 }}>Avaliação de {PARA[av.avaliacao_para] || "—"}</span><span className="muted" style={{ fontSize: 13 }}>{fmtDataBR(chaveDia(av.data_avaliacao))}</span></div>
+                      <div className="ag-tags"><span style={{ fontWeight: 600 }}>Avaliação de {PARA[av.avaliacao_para] || "—"}</span><span className="muted" style={{ fontSize: 13 }}>{fmtDataBR(chaveDia(av.data_avaliacao))}</span></div>
                       {av.observacoes && <p style={{ fontSize: 14, marginTop: 6 }}>{av.observacoes}</p>}
                     </div>
                   ))}

@@ -37,7 +37,7 @@ export function PacienteInicioPage({ query }) {
     if (me.situacao === "ALTA") passo = { cor: "cinza", titulo: "Você recebeu alta", texto: "Se precisar voltar, fale com a clínica para reabrir seu cadastro." };
     else if (me.situacao === "INTERROMPIDO") passo = { cor: "vermelho", titulo: "Tratamento interrompido", texto: "Fale com a clínica para voltar." };
     else if (me.nova_avaliacao_bloqueada) passo = {
-      cor: "vermelho", titulo: "Não liberado(a) na última avaliação",
+      cor: "vermelho", titulo: "Não matriculado(a) na última avaliação",
       texto: me.nova_avaliacao_pedida_em
         ? `Você pediu uma nova avaliação em ${fmtDiaCurto(me.nova_avaliacao_pedida_em)}. Quando a clínica liberar, você recebe um aviso.`
         : "Para fazer uma nova avaliação, peça à clínica. Ela libera e você marca pelo app.",
@@ -53,7 +53,7 @@ export function PacienteInicioPage({ query }) {
     };
     else if (!me.liberado_pilates && !me.liberado_fisioterapia) passo = {
       cor: "amarelo", titulo: "Próximo passo: marcar sua avaliação inicial",
-      texto: (me.queixa_registrada ? "" : "Antes, conte à profissional sobre a sua queixa. ") + "Cada avaliação é de uma modalidade. Você só agenda a modalidade em que for liberado(a); para as duas, marque uma avaliação de cada.",
+      texto: (me.queixa_registrada ? "" : "Antes, conte à profissional sobre a sua queixa. ") + "Cada avaliação é de uma modalidade. Você só agenda a modalidade em que for matriculado(a); para as duas, marque uma avaliação de cada.",
       botoes: [
         ...avaliaveis.map((m) => <Button key={m} size="sm" onClick={() => irAvaliar(m)}>Avaliação de {PARA[m]}</Button>),
         r.podeExperimental && <Button key="e" size="sm" variant="outline" onClick={() => ir("#/paciente/experimental")}>Aula experimental de pilates</Button>,

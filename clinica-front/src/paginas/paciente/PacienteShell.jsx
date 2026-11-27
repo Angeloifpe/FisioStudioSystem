@@ -17,7 +17,7 @@ export function abasPaciente(me) {
 }
 
 export function chipPaciente(me) {
-  // Só aparece o status "Aguardando avaliação"; quem já foi liberado(a) fica sem chip
+  // Só aparece o status "Aguardando avaliação"; quem já está matriculado(a) fica sem chip
   if (me?.situacao === "AGUARDANDO_AVALIACAO") return <SituacaoChip situacao={me.situacao} />;
   return null;
 }

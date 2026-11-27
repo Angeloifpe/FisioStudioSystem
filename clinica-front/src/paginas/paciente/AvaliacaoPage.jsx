@@ -38,7 +38,7 @@ export function AvaliacaoPage({ query }) {
       {meus.dados && opcoes.length === 0 && (
         <div className="card" style={{ maxWidth: 620 }}>
           <h3 style={{ fontSize: 22, marginBottom: 8 }}>Nenhuma avaliação disponível para marcar</h3>
-          <p className="muted">{me?.nova_avaliacao_bloqueada ? "Depois de não ser liberado(a), uma nova avaliação só pode ser marcada quando a clínica liberar." : "Você já tem avaliação marcada ou já foi liberado(a) nas duas modalidades."}</p>
+          <p className="muted">{me?.nova_avaliacao_bloqueada ? "Depois de não ser matriculado(a), uma nova avaliação só pode ser marcada quando a clínica liberar." : "Você já tem avaliação marcada ou já está matriculado(a) nas duas modalidades."}</p>
           <Button style={{ marginTop: 16 }} variant="outline" onClick={() => ir("#/paciente")}>Voltar ao início</Button>
         </div>
       )}
@@ -53,7 +53,7 @@ export function AvaliacaoPage({ query }) {
                     <label key={m} className={`radio-card ${para === m ? "selected" : ""}`} style={{ flex: 1, minWidth: 200, opacity: pode ? 1 : 0.5, cursor: pode ? "pointer" : "not-allowed" }}>
                       <input type="radio" style={{ display: "none" }} disabled={!pode} checked={para === m} onChange={() => setPara(m)} />
                       <span className="radio-dot">{para === m && <span className="inner" />}</span>
-                      <span>{MOD[m]}<br /><small className="muted">{pode ? "Disponível" : r.liberado(m) ? "Você já está liberado(a)" : "Já marcada"}</small></span>
+                      <span>{MOD[m]}<br /><small className="muted">{pode ? "Disponível" : r.liberado(m) ? "Você já está matriculado(a)" : "Já marcada"}</small></span>
                     </label>
                   );
                 })}
