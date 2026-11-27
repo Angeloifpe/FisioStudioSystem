@@ -23,7 +23,7 @@
 .sininho{position:relative;}
 .sininho-btn{position:relative;background:none;border:none;color:#fff;padding:6px;display:flex;}
 .sininho-badge{position:absolute;top:0;right:-2px;background:#f2c94c;color:#4b2a45;font-size:10px;font-weight:700;border-radius:999px;min-width:17px;height:17px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
-.sininho-painel{position:absolute;right:-60px;top:44px;width:360px;max-width:calc(100vw - 24px);background:#fff;border-radius:18px;box-shadow:var(--shadow-modal);z-index:60;color:var(--ameixa-escura);overflow:hidden;}
+.sininho-painel{position:absolute;right:-60px;top:44px;width:360px;max-width:calc(var(--tela-w) - 24px);background:#fff;border-radius:18px;box-shadow:var(--shadow-modal);z-index:60;color:var(--ameixa-escura);overflow:hidden;}
 @media (max-width:560px){.sininho-painel{position:fixed;left:12px;right:12px;top:72px;width:auto;}}
 .sininho-topo{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--borda);}
 .sininho-lista{max-height:380px;overflow-y:auto;}

@@ -7,31 +7,30 @@
 .queixa-linha{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:18px 24px;align-items:start;}
 @media (max-width:700px){.queixa-linha{grid-template-columns:1fr;}}
 
-/* Notebook (janela baixa, tela larga): tudo mais justo */
-@media (min-width:901px) and (max-height:1000px){
-  .appbar-inner{padding:12px 0;}
-  .page-content{padding-top:20px;padding-bottom:20px;}
-  .page-title{margin-bottom:14px;}
-  .page-title h1{font-size:30px;}
-  .page-title p{font-size:15px;margin-top:2px;}
-  .queixa-h2{font-size:22px;margin:2px 0 2px;}
-  .card{padding:20px;}
-  .form-actions{margin:0 -20px;padding:12px 20px 14px;}
-  .form-fixa{gap:14px;}
-  .ta-queixa{min-height:78px;}
-  .ta-diag{min-height:56px;}
-  .lateral-info{gap:14px!important;}
-  .cal-day{height:38px;}
-  .cal-head{margin-bottom:6px;}
-  .card-sm{padding:14px;}
-  .radio-card{padding:10px 14px;}
-  .bloco-modalidade{margin-bottom:14px!important;}
-  .metrics-row{gap:12px;}
-  .metric-card{padding:12px 16px;}
-  .metric-value strong{font-size:28px;}
-  .hora-grupo{padding:10px 0;}
-  .hora-pacientes{gap:6px;}
-}
+/* Notebook (janela baixa, tela larga): tudo mais justo.
+   Classe alt-1000 = largura > 900px e altura útil até 1000px (ligada por src/escala.js). */
+:where(.alt-1000) .appbar-inner{padding:12px 0;}
+:where(.alt-1000) .page-content{padding-top:20px;padding-bottom:20px;}
+:where(.alt-1000) .page-title{margin-bottom:14px;}
+:where(.alt-1000) .page-title h1{font-size:30px;}
+:where(.alt-1000) .page-title p{font-size:15px;margin-top:2px;}
+:where(.alt-1000) .queixa-h2{font-size:22px;margin:2px 0 2px;}
+:where(.alt-1000) .card{padding:20px;}
+:where(.alt-1000) .form-actions{margin:0 -20px;padding:12px 20px 14px;}
+:where(.alt-1000) .form-fixa{gap:14px;}
+:where(.alt-1000) .ta-queixa{min-height:78px;}
+:where(.alt-1000) .ta-diag{min-height:56px;}
+:where(.alt-1000) .lateral-info{gap:14px!important;}
+:where(.alt-1000) .cal-day{height:38px;}
+:where(.alt-1000) .cal-head{margin-bottom:6px;}
+:where(.alt-1000) .card-sm{padding:14px;}
+:where(.alt-1000) .radio-card{padding:10px 14px;}
+:where(.alt-1000) .bloco-modalidade{margin-bottom:14px!important;}
+:where(.alt-1000) .metrics-row{gap:12px;}
+:where(.alt-1000) .metric-card{padding:12px 16px;}
+:where(.alt-1000) .metric-value strong{font-size:28px;}
+:where(.alt-1000) .hora-grupo{padding:10px 0;}
+:where(.alt-1000) .hora-pacientes{gap:6px;}
 
 /* Confirmação de horário: no celular/tablet o botão fica sempre à vista */
 @media (max-width:900px){
@@ -63,7 +62,7 @@
 
 /* Painel: a lista rola dentro do cartão (a página não precisa rolar) */
 @media (min-width:901px){
-  .tabela-horarios{max-height:calc(100dvh - 430px);min-height:150px;overflow-y:auto;padding-right:6px;}
+  .tabela-horarios{max-height:calc(var(--tela-h) - 430px);min-height:150px;overflow-y:auto;padding-right:6px;}
 }
 @media (max-width:640px){
   .metrics-row{grid-template-columns:repeat(2,1fr)!important;gap:10px;}

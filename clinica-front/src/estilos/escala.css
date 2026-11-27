@@ -1,0 +1,31 @@
+/* ================= Escala e tamanho da tela (carregado por último) =================
+   --tela-h / --tela-w: altura e largura da janela em px de CSS, já descontado o zoom
+   que src/escala.js aplica em telas grandes. Use no lugar de 100vh / 100dvh / 100vw. */
+:root{
+  --zf:1;
+  --tela-h:calc(100vh / var(--zf));
+  --tela-w:calc(100vw / var(--zf));
+}
+@supports (height:100dvh){
+  /* dvh: no celular, desconta a barra de endereço que aparece e some */
+  :root{--tela-h:calc(100dvh / var(--zf));}
+}
+
+/* Texto nunca vaza da caixa: palavras longas (e-mails, nomes) quebram */
+body{overflow-wrap:break-word;}
+.table td,.agenda-tabela td,.hora-nome,.kv dd,.sininho-item span{overflow-wrap:anywhere;}
+
+/* Tabela em cartões (celular): o texto quebra linha em vez de ser cortado */
+@media (max-width:760px){
+  .table td{white-space:normal;text-align:right;}
+  .table td:before{flex-shrink:0;max-width:45%;text-align:left;}
+}
+
+/* Notebook pequeno e projetor (1024 a 1200px): coluna lateral mais estreita, para a
+   coluna principal (formulários, horários) não ficar espremida */
+@media (min-width:901px) and (max-width:1200px){
+  .col-side{width:320px;}
+  .cols{gap:24px;}
+  .queixa-linha{grid-template-columns:1fr 1fr;}
+  .form-actions.linha .btn{min-width:240px;}
+}

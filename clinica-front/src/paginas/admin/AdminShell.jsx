@@ -20,7 +20,7 @@ export function AdminShell({ ativa, children }) {
   const { me } = useApp();
   const nome = me?.nome_completo || "Clínica";
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: "var(--tela-h)" }}>
       <AppBar nome={nome} tabs={ABAS_ADMIN} ativa={ativa} />
       <div className="page-content container" style={{ flex: 1 }}>{children}</div>
       <NavInferior itens={ABAS_ADMIN.filter((a) => a.key !== "evolucao")} ativa={ativa} />

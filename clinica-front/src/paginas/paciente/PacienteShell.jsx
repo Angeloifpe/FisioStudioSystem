@@ -26,7 +26,7 @@ export function PacienteShell({ ativa, children }) {
   const { me } = useApp();
   const abas = abasPaciente(me);
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: "var(--tela-h)" }}>
       <AppBar nome={me?.nome_completo} tabs={abas} ativa={ativa} chip={chipPaciente(me)} />
       <div className="page-content container" style={{ flex: 1 }}>{children}</div>
       <NavInferior itens={abas} ativa={ativa} />

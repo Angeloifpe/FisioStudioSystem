@@ -45,5 +45,5 @@ input,textarea{font-family:inherit;}
 a{color:inherit;text-decoration:none;}
 ::selection{background:var(--lilas-claro);}
 
-.app-root{min-height:100vh;display:flex;flex-direction:column;}
+.app-root{min-height:var(--tela-h);display:flex;flex-direction:column;}
 

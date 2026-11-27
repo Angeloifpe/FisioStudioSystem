@@ -1,7 +1,9 @@
 // ===========================================================================
 // Endereço da API
 // Ordem: valor salvo pelo usuário > window.FISIO_API_URL (js/config.js) >
-// mesma origem quando a página é servida pela própria API (/teste/...) > localhost:3333
+// mesma origem quando a página é servida pela própria API (/teste/... no PC ou
+// a Cloudflare, onde front e API ficam no mesmo endereço) > localhost:3333
+// (o "npm run dev" do front, na porta 5173, usa a API do PC em localhost:3333)
 // ===========================================================================
 export function lerArmazenado(chave) { try { return localStorage.getItem(chave); } catch { return null; } }
 
@@ -9,7 +11,7 @@ export function gravarArmazenado(chave, valor) { try { valor == null ? localStor
 
 export function apiBasePadrao() {
   if (window.FISIO_API_URL) return String(window.FISIO_API_URL).replace(/\/$/, "");
-  if (location.protocol.startsWith("http") && location.pathname.startsWith("/teste")) return location.origin;
+  if (location.protocol.startsWith("http") && location.port !== "5173") return location.origin;
   return "http://localhost:3333";
 }
 
