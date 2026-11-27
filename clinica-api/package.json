@@ -10,6 +10,7 @@
     "criar-admin": "tsx src/scripts/criar-admin.ts",
     "typecheck": "tsc --noEmit",
     "dados-teste": "tsx src/scripts/dados-teste.ts",
+    "preencher-agenda-demo": "tsx src/scripts/preencher-agenda-demo.ts",
     "cf:dev": "node scripts/cf-dev.mjs",
     "cf:deploy": "wrangler deploy"
   },
