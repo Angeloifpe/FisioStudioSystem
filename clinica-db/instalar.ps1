@@ -269,6 +269,15 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 022 já aplicada.'
   }
+
+  $tem023 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_excluir_paciente'"
+  if ($tem023 -ne '1') {
+    Write-Host 'Aplicando atualização 023_matricular_e_excluir_paciente.sql (matricular pela clínica e excluir paciente)...'
+    Executar 'atualização 023' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '023_matricular_e_excluir_paciente.sql') }
+  }
+  else {
+    Write-Host 'Atualização 023 já aplicada.'
+  }
 }
 
 # 3. Cria o banco

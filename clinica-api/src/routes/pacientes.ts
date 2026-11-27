@@ -102,17 +102,71 @@ pacientesRoutes.patch('/:id', async (req, res) => {
   res.json(atualizado);
 });
 
-/** Reabrir (nova avaliação), dar alta ou interromper o tratamento. */
+/**
+ * Cadastro de paciente feito pela clínica. O paciente entra aguardando
+ * avaliação, com uma senha temporária (aparece só nesta resposta) que ele
+ * troca no primeiro acesso.
+ */
+pacientesRoutes.post('/', async (req, res) => {
+  const dados = z.object({
+    nome_completo: z.string().trim().min(3, 'Informe o nome completo').max(150),
+    email: z.string().trim().toLowerCase().email('E-mail inválido'),
+    cpf: z.string().transform((v) => v.replace(/\D/g, '')).pipe(z.string().length(11, 'CPF deve ter 11 dígitos')),
+    data_nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data de nascimento'),
+    telefone: z.string().trim().min(8, 'Telefone inválido').max(20),
+    endereco: z.string().trim().max(255).optional(),
+  }).parse(req.body);
+
+  const senhaTemporaria = gerarSenhaTemporaria();
+  const criado = await transacao(async (c) => {
+    const u = await c.query(
+      `INSERT INTO usuarios (email, senha_hash, papel, senha_temporaria_expira_em)
+       VALUES ($1, $2, 'PACIENTE', now() + interval '7 days')
+       RETURNING id, senha_temporaria_expira_em AS expira_em`,
+      [dados.email, await gerarHashSenha(senhaTemporaria)],
+    );
+    const p = await c.query(
+      `INSERT INTO pacientes (usuario_id, nome_completo, cpf, data_nascimento, telefone, endereco)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [u.rows[0].id, dados.nome_completo, dados.cpf, dados.data_nascimento, dados.telefone.replace(/\D/g, '') || dados.telefone, dados.endereco || null],
+    );
+    return { id: p.rows[0].id as string, expira_em: u.rows[0].expira_em };
+  });
+
+  res.status(201).json({ id: criado.id, email: dados.email, senha_temporaria: senhaTemporaria, expira_em: criado.expira_em });
+});
+
+/** Exclui o paciente e todos os dados dele (não tem volta). */
+pacientesRoutes.delete('/:id', async (req, res) => {
+  const id = z.string().uuid().parse(req.params.id);
+  const existe = await queryOne('SELECT nome_completo FROM pacientes WHERE id = $1', [id]);
+  if (!existe) throw naoEncontrado('Paciente');
+  await transacao((c) => c.query('SELECT fn_excluir_paciente($1)', [id]));
+  res.json({ excluido: true, nome_completo: existe.nome_completo });
+});
+
+/**
+ * Muda a situação: matricular (LIBERADO, com as modalidades), dar alta ou
+ * interromper o tratamento. Reabrir (aguardando avaliação) continua aceito pela API.
+ */
 pacientesRoutes.post('/:id/situacao', async (req, res) => {
-  const { situacao, motivo } = z.object({
-    situacao: z.enum(['AGUARDANDO_AVALIACAO', 'ALTA', 'INTERROMPIDO']),
+  const { situacao, motivo, pilates, fisioterapia } = z.object({
+    situacao: z.enum(['LIBERADO', 'AGUARDANDO_AVALIACAO', 'ALTA', 'INTERROMPIDO']),
     motivo: z.string().trim().max(1000).optional(),
+    pilates: z.boolean().optional(),
+    fisioterapia: z.boolean().optional(),
   }).parse(req.body);
 
   const paciente = await transacao(async (c) => {
-    await c.query('SELECT fn_mudar_situacao_paciente($1, $2, $3, $4)', [
-      req.params.id, situacao, motivo ?? null, usuarioDe(req).id,
-    ]);
+    if (situacao === 'LIBERADO') {
+      await c.query('SELECT fn_matricular_paciente($1, $2, $3, $4, $5)', [
+        req.params.id, pilates ?? false, fisioterapia ?? false, motivo ?? null, usuarioDe(req).id,
+      ]);
+    } else {
+      await c.query('SELECT fn_mudar_situacao_paciente($1, $2, $3, $4)', [
+        req.params.id, situacao, motivo ?? null, usuarioDe(req).id,
+      ]);
+    }
     // Avisa o paciente (reabertura, alta ou interrupção)
     await c.query(`SELECT fn_notificar_paciente('SITUACAO_ALTERADA', $1)`, [req.params.id]);
     const r = await c.query('SELECT id, nome_completo, situacao FROM pacientes WHERE id = $1', [req.params.id]);

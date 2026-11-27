@@ -11,6 +11,7 @@
  * - Respeita as regras do banco: tudo passa pelas funções e gatilhos oficiais.
  */
 import { gerarHashSenha } from '../senha';
+import { evolucaoDemo, QUEIXAS_DEMO } from './evolucoes-demo';
 import type { PoolClient } from 'pg';
 import { config } from '../config';
 import { pool } from '../db';
@@ -180,17 +181,19 @@ async function main() {
       }
     }
 
+    /** Marca a presença e registra a evolução detalhada da consulta (toda consulta realizada tem evolução). */
     async function realizado(ag: string | null, obs?: string) {
       if (!ag) return;
       await c.query(`UPDATE agendamentos SET status = 'REALIZADO', presenca_registrada_em = now() WHERE id = $1`, [ag]);
-      if (obs) {
-        await c.query(
-          `INSERT INTO registros_atendimento (paciente_id, agendamento_id, data_atendimento, observacoes, criado_por)
-           SELECT a.paciente_id, a.id, (h.inicio AT TIME ZONE $3)::date, $2, $4
-             FROM agendamentos a JOIN horarios h ON h.id = a.horario_id WHERE a.id = $1`,
-          [ag, obs, TZ, adminId],
-        );
-      }
+      const m = await c.query(`SELECT h.modalidade FROM agendamentos a JOIN horarios h ON h.id = a.horario_id WHERE a.id = $1`, [ag]);
+      const modalidade = m.rows[0]?.modalidade as string;
+      if (modalidade === 'AVALIACAO') return; // avaliação tem registro próprio
+      await c.query(
+        `INSERT INTO registros_atendimento (paciente_id, agendamento_id, data_atendimento, observacoes, criado_por)
+         SELECT a.paciente_id, a.id, (h.inicio AT TIME ZONE $3)::date, $2, $4
+           FROM agendamentos a JOIN horarios h ON h.id = a.horario_id WHERE a.id = $1`,
+        [ag, evolucaoDemo(modalidade, ag, obs), TZ, adminId],
+      );
     }
     async function falta(ag: string | null) {
       if (!ag) return;
@@ -323,6 +326,11 @@ async function main() {
 
     for (const f of fixos) {
       pacs[f.email] = await paciente(f.nome, f.email, f.nasc, f.tel, f.end);
+      const q = QUEIXAS_DEMO[f.email];
+      if (q) {
+        await c.query(`SELECT fn_salvar_queixa($1, $2, (current_date - make_interval(months => $3))::date, $4, $5)`,
+          [pacs[f.email], q.queixa, q.meses, q.diagnostico, q.diagnostico === null]);
+      }
       avaliacaoFixa[f.email] = await avaliar(pacs[f.email], 'LIBERADO', f.obs, 'PILATES');
     }
 
@@ -453,15 +461,10 @@ async function main() {
     await c.query('SELECT fn_mudar_situacao_paciente($1, $2, $3, $4)', [yara, 'INTERROMPIDO', 'Mudou de cidade', adminId]);
     await c.query(`SELECT fn_notificar_paciente('SITUACAO_ALTERADA', $1)`, [yara]);
 
-    // Bruno pediu para cancelar uma fisioterapia (a cliente ainda vai decidir)
+    // Bruno cancelou uma fisioterapia (o sistema só registra; a clínica vê em Pedidos)
     const pedido = brunoFuturo[2];
     if (pedido) {
-      await c.query(
-        `UPDATE agendamentos SET status = 'CANCELAMENTO_SOLICITADO', cancelamento_solicitado_em = now(),
-                motivo_cancelamento = 'Consulta com o ortopedista no mesmo horário' WHERE id = $1`,
-        [pedido],
-      );
-      await notificar('CANCELAMENTO_SOLICITADO', pedido);
+      await c.query(`SELECT fn_cancelar_pelo_paciente($1, $2, $3)`, [pedido, bruno, 'Consulta com o ortopedista no mesmo horário']);
     }
 
     // ------------------------------------------------------------------------
