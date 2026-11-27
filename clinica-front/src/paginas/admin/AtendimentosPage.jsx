@@ -48,7 +48,7 @@ export function AdminAtendimentosPage({ query }) {
         <SeletorDia dia={dia} onMudar={mudarDia} />
         <label className="checkbox-row" style={{ alignItems: "center" }}><input type="checkbox" checked={ocultarCancelados} onChange={(e) => setOcultarCancelados(e.target.checked)} /><span>Ocultar cancelados</span></label>
       </div>
-      <div className="card">
+      <div className="card atend-card">
         <ErroBox erro={lista.erro} onTentar={lista.recarregar} />
         {lista.carregando && <Carregando />}
         {lista.dados && itens.length === 0 && <Vazio>Nenhum atendimento neste dia.</Vazio>}
@@ -102,7 +102,7 @@ function LinhaAtendimento({ a, setModal, presenca }) {
             onClick={() => a.status !== "REALIZADO" && presenca(a, true)}>Compareceu</Button>
           <Button size="sm" variant={a.status === "FALTA" ? "danger" : "danger-outline"} aria-pressed={a.status === "FALTA"}
             onClick={() => a.status !== "FALTA" && presenca(a, false)}>Faltou</Button>
-          <Button size="sm" variant="text" onClick={() => setModal({ tipo: "registro", a })}>{a.registro_id ? "Ver evolução" : "Registrar evolução"}</Button>
+          <Button size="sm" variant="text" onClick={() => setModal({ tipo: "registro", a })}>Registrar evolução</Button>
         </>}
       </div>
     </div>

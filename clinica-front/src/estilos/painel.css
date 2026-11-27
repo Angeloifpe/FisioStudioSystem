@@ -36,3 +36,15 @@
 @media (max-width:900px){
   .atend-linha{grid-template-columns:1fr;}
 }
+
+/* Ficha do paciente: filtros das listas (ordem e data) */
+.ficha-filtros{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--borda);}
+.ficha-filtro-data{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--texto-secundario);}
+.ficha-filtro-data input{border:1.5px solid var(--lilas-input);border-radius:12px;padding:7px 10px;font-size:14px;color:var(--ameixa-escura);background:#fff;}
+
+/* Atendimentos (computador): a tabela cabe na tela e rola por dentro, com o cabeçalho fixo */
+@media (min-width:901px){
+  .card.atend-card{max-height:calc(var(--tela-h) - 300px);min-height:220px;overflow-y:auto;padding-top:0;}
+  :where(.alt-1000) .card.atend-card{max-height:calc(var(--tela-h) - 250px);}
+  .atend-card .atend-cab{position:sticky;top:0;z-index:2;background:#fff;padding-top:18px;}
+}

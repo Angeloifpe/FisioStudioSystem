@@ -22,11 +22,36 @@ export function AdminPacienteDetalhePage({ id }) {
   const [aba, setAba] = useState("realizadas");
   const [confirmaExclusao, setConfirmaExclusao] = useState(false);
   const [editandoHorarios, setEditandoHorarios] = useState(false);
+  // Filtros das listas (consultas, faltas, evolução): ordem e uma data específica
+  const [ordem, setOrdem] = useState("recentes");
+  const [dataFiltro, setDataFiltro] = useState("");
   const fechar = (r, ok) => { setModal(null); if (ok) det.recarregar(); };
   const d = det.dados;
   const p = d?.p;
   // Consultas realizadas = presença registrada (os próximos horários ficam no Pilates fixo)
-  const realizadas = (d?.hist.agendamentos || []).filter((a) => a.status === "REALIZADO");
+  const filtrar = (lista, dataDe) => lista
+    .filter((x) => !dataFiltro || dataDe(x) === dataFiltro)
+    .sort((a, b) => (ordem === "recentes" ? -1 : 1) * (new Date(dataDe(a)) - new Date(dataDe(b)) || new Date(a.inicio || a.criado_em) - new Date(b.inicio || b.criado_em)));
+  const doAgendamento = (a) => chaveDia(a.inicio);
+  const realizadasTodas = (d?.hist.agendamentos || []).filter((a) => a.status === "REALIZADO");
+  const faltasTodas = (d?.hist.agendamentos || []).filter((a) => a.status === "FALTA");
+  const realizadas = filtrar(realizadasTodas, doAgendamento);
+  const faltas = filtrar(faltasTodas, doAgendamento);
+  const registros = filtrar(d?.hist.registros || [], (r) => String(r.data_atendimento).slice(0, 10));
+  const vazioFiltro = (texto) => <Vazio>{dataFiltro ? `Nada em ${fmtDataBR(dataFiltro)}.` : texto}</Vazio>;
+  const filtros = (
+    <div className="ficha-filtros">
+      <div className="tabs-sub" style={{ marginBottom: 0 }}>
+        <button className={ordem === "recentes" ? "ativo" : ""} onClick={() => setOrdem("recentes")}>Mais recentes</button>
+        <button className={ordem === "antigas" ? "ativo" : ""} onClick={() => setOrdem("antigas")}>Mais antigas</button>
+      </div>
+      <label className="ficha-filtro-data">
+        <span>Data</span>
+        <input type="date" value={dataFiltro} onChange={(e) => setDataFiltro(e.target.value)} />
+        {dataFiltro && <button type="button" className="btn-text" onClick={() => setDataFiltro("")}>Limpar</button>}
+      </label>
+    </div>
+  );
   // Horários da semana: turmas fixas de pilates + dias/horários das próximas sessões de fisioterapia
   const agora = new Date();
   const fisioSemana = new Map();
@@ -65,32 +90,48 @@ export function AdminPacienteDetalhePage({ id }) {
         <div className="cols">
           <div className="col" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div className="tabs-sub" style={{ marginBottom: 0 }}>
-              {[["realizadas", `Consultas realizadas (${realizadas.length})`], ["evolucao", `Evolução (${d.hist.registros.length})`], ["queixa", "Queixa inicial"], ["avaliacoes", `Avaliações (${p.avaliacoes.length})`], ["situacao", "Situação"]].map(([k, t]) => (
+              {[["realizadas", `Consultas realizadas (${realizadasTodas.length})`], ["faltas", `Faltas (${faltasTodas.length})`], ["evolucao", `Evolução (${d.hist.registros.length})`], ["queixa", "Queixa inicial"], ["avaliacoes", `Avaliações (${p.avaliacoes.length})`], ["situacao", "Situação"]].map(([k, t]) => (
                 <button key={k} className={aba === k ? "ativo" : ""} onClick={() => setAba(k)}>{t}</button>
               ))}
             </div>
             {aba === "realizadas" && (
               <div className="card">
-                {realizadas.length === 0 && <Vazio>Nenhuma consulta realizada ainda.</Vazio>}
+                {filtros}
+                {realizadas.length === 0 && vazioFiltro("Nenhuma consulta realizada ainda.")}
                 {realizadas.map((a) => {
                   const ev = evolucaoDe.get(a.id);
                   return (
                     <div key={a.id} className="ag-item">
                       <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDataBR(chaveDia(a.inicio))}</div></div>
                       <div className="ag-info">
-                        <div className="ag-tags"><ModChip mod={a.modalidade} experimental={a.experimental} />{a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}<StatusChip status={a.status} />{!ev && a.modalidade !== "AVALIACAO" && <Chip color="amarelo">Sem evolução</Chip>}</div>
+                        <div className="ag-tags"><ModChip mod={a.modalidade} experimental={a.experimental} />{a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}<StatusChip status={a.status} />{!ev && <Chip color="amarelo">Sem evolução</Chip>}</div>
                       </div>
-                      {!ev && a.modalidade !== "AVALIACAO" && <Button size="sm" variant="text" onClick={() => setModal({ registrarDe: a })}>Registrar evolução</Button>}
+                      <Button size="sm" variant="text" onClick={() => setModal(ev ? { editar: ev } : { registrarDe: a })}>Registrar evolução</Button>
                     </div>
                   );
                 })}
               </div>
             )}
+            {aba === "faltas" && (
+              <div className="card">
+                {filtros}
+                {faltas.length === 0 && vazioFiltro("Nenhuma falta registrada.")}
+                {faltas.map((a) => (
+                  <div key={a.id} className="ag-item">
+                    <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDataBR(chaveDia(a.inicio))}</div></div>
+                    <div className="ag-info">
+                      <div className="ag-tags"><ModChip mod={a.modalidade} experimental={a.experimental} />{a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}<Chip color="vermelho">Faltou</Chip></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             {aba === "evolucao" && (
               <div className="card">
                 <div className="secao-titulo"><h3>Evolução</h3><Button size="sm" variant="outline" onClick={() => setModal("registro")}>Novo registro</Button></div>
-                {d.hist.registros.length === 0 && <Vazio>Nenhum registro ainda.</Vazio>}
-                <ListaRegistros registros={d.hist.registros} onEditar={(r) => setModal({ editar: r })} />
+                {filtros}
+                {registros.length === 0 && vazioFiltro("Nenhum registro ainda.")}
+                <ListaRegistros registros={registros} onEditar={(r) => setModal({ editar: r })} />
               </div>
             )}
             {aba === "queixa" && (
