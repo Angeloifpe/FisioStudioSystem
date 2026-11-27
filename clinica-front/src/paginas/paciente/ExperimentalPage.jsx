@@ -19,7 +19,6 @@ export function ExperimentalPage() {
           <p>Conheça o pilates antes da avaliação. É uma aula por pessoa.</p>
         </div>
       </div>
-      <div className="aviso-box" style={{ marginBottom: 20 }}>Se a aula for paga antes (Pix ou aplicativo), ela não pode ser desmarcada e, em caso de falta, conta como dada.</div>
       <EscolherHorario modalidade="PILATES" diasAFrente={30} onConfirmar={confirmar} textoBotao="Marcar aula experimental"
         resumo={[["Atendimento", "Aula experimental de pilates"]]} enviando={env.enviando} erro={env.erro} />
     </PacienteShell>

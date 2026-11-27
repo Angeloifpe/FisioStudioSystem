@@ -69,7 +69,6 @@ export function AvaliacaoPage({ query }) {
               </div>
             </Field>
           </div>
-          {tipo === "EXPERIMENTAL" && <div className="aviso-box" style={{ marginBottom: 20 }}>Se a aula for paga antes (Pix ou aplicativo), ela não pode ser desmarcada e, em caso de falta, conta como dada.</div>}
           {tipo && <EscolherHorario key={tipo} modalidade={tipo === "EXPERIMENTAL" ? "PILATES" : "AVALIACAO"} diasAFrente={tipo === "EXPERIMENTAL" ? 30 : 60}
             onConfirmar={confirmar} textoBotao={tipo === "EXPERIMENTAL" ? "Marcar aula experimental" : "Confirmar avaliação"}
             resumo={[["Atendimento", TIPOS[tipo].nome]]} enviando={env.enviando} erro={env.erro} />}
