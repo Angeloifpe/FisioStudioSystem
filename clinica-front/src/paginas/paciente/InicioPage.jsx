@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Icon } from "../../componentes/Icon";
 import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/basicos";
 import { ir, useApp } from "../../componentes/contexto";
@@ -22,6 +22,19 @@ export function PacienteInicioPage({ query }) {
   const cfg = useCarregar(() => GET("/pilates/config").catch(() => null), []);
   const [pedindo, setPedindo] = useState(false);
   const [semana, setSemana] = useState(() => segundaDaSemana(new Date()));
+  // Com remarcações disponíveis, a página leva o paciente até elas (uma vez, ao abrir)
+  const temRemarcacoes = !!(repos.dados && repos.dados.length);
+  const refRemarcacoes = useRef(null);
+  const jaRolou = useRef(false);
+  const tudoCarregado = !!(meus.dados && !cfg.carregando && (!me?.liberado_pilates || fixos.dados));
+  useEffect(() => {
+    if (!temRemarcacoes || !tudoCarregado || jaRolou.current || !refRemarcacoes.current) return;
+    jaRolou.current = true;
+    const fim = () => document.scrollingElement.scrollHeight;
+    setTimeout(() => window.scrollTo({ top: fim(), behavior: "smooth" }), 400);
+    // Se a rolagem suave for interrompida no meio, completa até o fim
+    setTimeout(() => window.scrollTo(0, fim()), 1300);
+  }, [temRemarcacoes, tudoCarregado]);
   const r = regrasPaciente(me, meus.dados);
   const recarregar = () => { meus.recarregar(); repos.recarregar(); fixos.recarregar(); recarregarMe(); };
 
@@ -102,7 +115,7 @@ export function PacienteInicioPage({ query }) {
         </div>
       </div>
       <ErroBox erro={meus.erro} onTentar={meus.recarregar} />
-      <div className="cols inicio-cols">
+      <div className={`cols inicio-cols ${temRemarcacoes ? "com-remarcacoes" : ""}`}>
         <div className="col inicio-col" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {!meus.dados && meus.carregando && <div className="card"><Carregando /></div>}
           {passo && (
@@ -132,7 +145,7 @@ export function PacienteInicioPage({ query }) {
           )}
 
           {repos.dados && repos.dados.length > 0 && (
-            <div className="card">
+            <div className="card" ref={refRemarcacoes}>
               <div className="secao-titulo"><h3>Remarcações disponíveis</h3><Chip color="verde">{repos.dados.length}</Chip></div>
               <p className="muted" style={{ fontSize: 14, marginBottom: 8 }}>Atendimentos cancelados com remarcação liberada. Escolha um novo horário da mesma modalidade.</p>
               <div className="lista-simples">

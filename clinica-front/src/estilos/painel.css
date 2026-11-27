@@ -129,6 +129,9 @@
   .inicio-semana .inicio-lista{flex:1;min-height:0;overflow-y:auto;}
   .inicio-semana > .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;}
   .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 230px);min-height:360px;overflow-y:auto;}
+  /* Com remarcações: a página cresce; a lista mantém a altura de uma tela e as remarcações ficam abaixo */
+  .inicio-cols.com-remarcacoes .inicio-col{height:auto;}
+  .inicio-cols.com-remarcacoes .card.inicio-semana{flex:none;height:calc(var(--tela-h) - 230px - 190px);min-height:360px;}
   :where(.alt-1000) .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 200px);}
 }
 
