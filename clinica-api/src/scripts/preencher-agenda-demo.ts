@@ -20,7 +20,7 @@ import { pool } from '../db';
 import { evolucaoDemo } from './evolucoes-demo';
 
 const DOMINIO = '@demo.clinica';
-const META_FISIO = 0.8;
+const META_FISIO = 0.95;
 const TZ = 'America/Sao_Paulo';
 
 async function main() {
