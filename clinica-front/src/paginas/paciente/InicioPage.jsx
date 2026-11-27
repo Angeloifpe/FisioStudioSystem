@@ -5,11 +5,12 @@ import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AcoesAtendimentoPaciente, ItemAtendimento } from "./ItemAtendimento";
 import { HorariosFixosCard } from "./HorariosFixosCard";
+import { SeletorDia } from "../../componentes/agendamento";
 import { PacienteShell, PassosPaciente, chipPaciente } from "./PacienteShell";
 import { regrasPaciente, textoPrazo } from "./regras";
 import { GET, POST } from "../../servicos/api";
 import { PARA } from "../../utils/constantes";
-import { DIA_SEMANA_API, addDias, fmtDiaCurto, fmtQuando, segundaDaSemana } from "../../utils/datas";
+import { DIA_SEMANA_API, addDias, chaveDia, fmtDiaCurto, fmtQuando, segundaDaSemana } from "../../utils/datas";
 import { primeiroNome } from "../../utils/formatos";
 
 // ---------- Início ----------
@@ -20,6 +21,7 @@ export function PacienteInicioPage({ query }) {
   const fixos = useCarregar(() => (me?.liberado_pilates ? GET("/pilates/fixos") : []), [me?.liberado_pilates]);
   const cfg = useCarregar(() => GET("/pilates/config").catch(() => null), []);
   const [pedindo, setPedindo] = useState(false);
+  const [semana, setSemana] = useState(() => segundaDaSemana(new Date()));
   const r = regrasPaciente(me, meus.dados);
   const recarregar = () => { meus.recarregar(); repos.recarregar(); fixos.recarregar(); recarregarMe(); };
 
@@ -81,9 +83,12 @@ export function PacienteInicioPage({ query }) {
     }
   }
 
-  // Só os desta semana (até domingo)
-  const limiteSemana = addDias(segundaDaSemana(new Date()), 7).getTime();
-  const daSemana = r.ativos.filter((a) => new Date(a.inicio).getTime() < limiteSemana);
+  // Semana escolhida (de segunda a domingo); não volta antes da semana atual
+  const segundaAtual = segundaDaSemana(new Date());
+  const iniSemana = semana.getTime(), fimSemana = addDias(semana, 7).getTime();
+  const daSemana = r.ativos.filter((a) => { const t = new Date(a.inicio).getTime(); return t >= iniSemana && t < fimSemana; });
+  const ehEstaSemana = iniSemana === segundaAtual.getTime();
+  const mudarSemana = (d) => { const s2 = segundaDaSemana(d); setSemana(s2 < segundaAtual ? segundaAtual : s2); };
 
   const passoAtual = me?.liberado_pilates || me?.liberado_fisioterapia ? 3 : r.avaliacoesAtivas.length ? 2 : 1;
 
@@ -112,10 +117,13 @@ export function PacienteInicioPage({ query }) {
           {meus.dados && (
             <div className="card inicio-semana">
               <div className="secao-titulo">
-                <h3>Atendimentos da semana</h3>
+                <h3>{ehEstaSemana ? "Atendimentos desta semana" : "Atendimentos da semana"}</h3>
                 <a className="btn-text" href="#/paciente/historico">{r.ativos.length ? `Ver todos (${r.ativos.length})` : "Ver todos"}</a>
               </div>
-              {daSemana.length === 0 && <Vazio>Nenhum atendimento até domingo.</Vazio>}
+              <div className="inicio-semana-filtro">
+                <SeletorDia dia={chaveDia(semana)} passo={7} onMudar={mudarSemana} rotulo={`${fmtDiaCurto(semana)} a ${fmtDiaCurto(addDias(semana, 6))}`} />
+              </div>
+              {daSemana.length === 0 && <Vazio>{ehEstaSemana ? "Nenhum atendimento até domingo." : "Nenhum atendimento nesta semana."}</Vazio>}
               <div className="inicio-lista">
                 {daSemana.map((a) => (
                   <ItemAtendimento key={a.id} a={a} acoes={<AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={cfg.dados?.antecedencia_aviso_falta_min ?? 1440} />} />
