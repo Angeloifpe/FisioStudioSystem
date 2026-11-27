@@ -12,19 +12,22 @@ import { chaveDia, fmtDiaLongo, fmtHora } from "../../utils/datas";
 export function AdminPainelPage() {
   const hojeK = chaveDia(new Date());
   const dados = useCarregar(async () => {
-    const [atend, alertas, aguardando, cancelados] = await Promise.all([
+    const [atend, aguardando, recentes] = await Promise.all([
       GET(`/agendamentos${qs({ data: hojeK })}`),
-      GET("/alertas/faltas-experimental"),
       GET("/pacientes?situacao=AGUARDANDO_AVALIACAO"),
-      GET("/agendamentos/cancelamentos-recentes?dias=7"),
+      GET("/agendamentos/cancelamentos-recentes?dias=1"),
     ]);
-    return { atend, alertas, aguardando, cancelados };
+    // Só os pedidos feitos hoje (mesma divisão da tela Pedidos)
+    const doDia = recentes.filter((c) => chaveDia(c.cancelamento_solicitado_em) === hojeK);
+    const remarcacoes = doDia.filter((c) => c.remarcado && c.novo_inicio);
+    const cancelados = doDia.filter((c) => !(c.remarcado && c.novo_inicio));
+    return { atend, aguardando, cancelados, remarcacoes };
   }, []);
   const [novoHorario, setNovoHorario] = useState(false);
   const d = dados.dados;
   const atendAtivos = d ? d.atend.filter((a) => a.status !== "CANCELADO") : [];
   const realizados = atendAtivos.filter((a) => a.status === "REALIZADO").length;
-  const remarcados = d ? d.cancelados.filter((c) => c.remarcado).length : 0;
+  const remarcados = d ? d.remarcacoes.length : 0;
   // Agrupa por horário: cada horário lista os pacientes, o tipo de atendimento e o status
   const porHorario = [];
   for (const a of [...atendAtivos].sort((x, y) => new Date(x.inicio) - new Date(y.inicio))) {
@@ -49,9 +52,8 @@ export function AdminPainelPage() {
         <div className="metrics-row" style={{ marginBottom: 24 }}>
           <Metrica cor="var(--primaria)" rotulo="Atendimentos hoje" valor={atendAtivos.length} extra={`${realizados} já realizado${realizados === 1 ? "" : "s"}`} href="#/admin/atendimentos" />
           <Metrica cor="#c98a2f" rotulo="Aguardando avaliação" valor={d.aguardando.length} extra="pacientes" href="#/admin/pacientes?situacao=AGUARDANDO_AVALIACAO" />
-          <Metrica cor="#c98a2f" rotulo="Cancelamentos (7 dias)" valor={d.cancelados.length} extra={`${d.cancelados.filter((c) => c.cancelado_fora_do_prazo).length} fora do prazo`} href="#/admin/pedidos" />
-          <Metrica cor="#6b3a5c" rotulo="Remarcações (7 dias)" valor={remarcados} extra={remarcados === 1 ? "remarcada" : "remarcadas"} href="#/admin/pedidos" />
-          <Metrica cor="#8a2a2a" rotulo="Alertas de faltas" valor={d.alertas.length} extra="Aula experimental" />
+          <Metrica cor="#c98a2f" rotulo="Cancelamentos hoje" valor={d.cancelados.length} extra={`${d.cancelados.filter((c) => c.cancelado_fora_do_prazo).length} fora do prazo`} href="#/admin/pedidos" />
+          <Metrica cor="#6b3a5c" rotulo="Remarcações hoje" valor={remarcados} extra={remarcados === 1 ? "remarcada" : "remarcadas"} href="#/admin/pedidos" />
         </div>
         <div className="card painel-card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <div className="secao-titulo"><h3>Atendimentos de hoje</h3><a className="btn-text" href="#/admin/atendimentos">Abrir atendimentos</a></div>
