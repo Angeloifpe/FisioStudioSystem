@@ -15,3 +15,24 @@
   .hora-pacientes{gap:14px;}
 }
 
+
+/* ---------- Atendimentos do dia: tabela agrupada por horário ---------- */
+.atend-cab,.atend-linha{column-gap:14px;}
+.atend-cab{display:grid;grid-template-columns:80px minmax(150px,1.2fr) minmax(140px,1fr) minmax(130px,1fr) minmax(220px,1.6fr);
+  padding:0 0 10px;border-bottom:1px solid var(--borda);}
+.atend-cab span{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--texto-secundario);font-weight:600;}
+.atend-linha{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(140px,1fr) minmax(130px,1fr) minmax(220px,1.6fr);align-items:start;row-gap:6px;}
+.atend-grupo .hora-pacientes{gap:14px;}
+.atend-grupo .hora-pacientes > .atend-linha + .atend-linha{padding-top:14px;border-top:1px dashed var(--borda);}
+.atend-paciente{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.atend-paciente a.hora-nome:hover{color:var(--primaria);text-decoration:underline;}
+.atend-acoes{gap:6px 10px;}
+.atend-linha.cancelada .atend-paciente,.atend-linha.cancelada .hora-tipo{opacity:.6;}
+@media (max-width:1200px){
+  .atend-cab{display:none;}
+  .atend-linha{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);}
+  .atend-acoes{grid-column:1 / -1;}
+}
+@media (max-width:900px){
+  .atend-linha{grid-template-columns:1fr;}
+}
