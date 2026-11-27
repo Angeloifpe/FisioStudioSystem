@@ -31,8 +31,8 @@ export function PacienteInicioPage({ query }) {
   // "Próximo passo" conforme a situação e as liberações
   let passo = null;
   if (me && meus.dados) {
-    const mods = ["PILATES", "FISIOTERAPIA"];
-    const avaliaveis = mods.filter(r.podeAvaliar);
+    // Pilates começa pela aula experimental; fisioterapia, pela avaliação
+    const avaliaveis = ["FISIOTERAPIA"].filter(r.podeAvaliar);
     const irAvaliar = (m) => ir(me.queixa_registrada ? `#/paciente/avaliacao?para=${m}` : `#/paciente/queixa?proximo=avaliacao&para=${m}`);
     if (me.situacao === "ALTA") passo = { cor: "cinza", titulo: "Você recebeu alta", texto: "Se precisar voltar, fale com a clínica para reabrir seu cadastro." };
     else if (me.situacao === "INTERROMPIDO") passo = { cor: "vermelho", titulo: "Tratamento interrompido", texto: "Fale com a clínica para voltar." };
@@ -45,18 +45,18 @@ export function PacienteInicioPage({ query }) {
     };
     else if (r.avaliacoesAtivas.length && !me.liberado_pilates && !me.liberado_fisioterapia) passo = {
       cor: "verde", titulo: "Sua avaliação está marcada",
-      texto: "Compareça no horário. Depois dela, a clínica libera a modalidade avaliada e você passa a agendar por aqui.",
+      texto: "Compareça no horário. Depois dela, a clínica libera a fisioterapia e você passa a agendar por aqui.",
       botoes: [
         ...avaliaveis.map((m) => <Button key={m} variant="outline" size="sm" onClick={() => irAvaliar(m)}>Marcar também avaliação de {PARA[m]}</Button>),
-        r.podeExperimental && <Button key="e" size="sm" variant="outline" onClick={() => ir("#/paciente/experimental")}>Aula experimental de pilates</Button>,
+        r.podeExperimental && <Button key="e" size="sm" variant="outline" onClick={() => ir("#/paciente/experimental")}>Marcar também aula experimental de pilates</Button>,
       ].filter(Boolean),
     };
     else if (!me.liberado_pilates && !me.liberado_fisioterapia) passo = {
-      cor: "amarelo", titulo: "Próximo passo: marcar sua avaliação inicial",
-      texto: (me.queixa_registrada ? "" : "Antes, conte à profissional sobre a sua queixa. ") + "Cada avaliação é de uma modalidade. Você só agenda a modalidade em que for matriculado(a); para as duas, marque uma avaliação de cada.",
+      cor: "amarelo", titulo: "Próximo passo: marcar seu primeiro atendimento",
+      texto: (me.queixa_registrada ? "" : "Antes, conte à profissional sobre a sua queixa. ") + "Para o pilates, marque uma aula experimental; para a fisioterapia, uma avaliação. Você só agenda a modalidade em que for matriculado(a).",
       botoes: [
-        ...avaliaveis.map((m) => <Button key={m} size="sm" onClick={() => irAvaliar(m)}>Avaliação de {PARA[m]}</Button>),
-        r.podeExperimental && <Button key="e" size="sm" variant="outline" onClick={() => ir("#/paciente/experimental")}>Aula experimental de pilates</Button>,
+        r.podeExperimental && <Button key="e" size="sm" onClick={() => ir("#/paciente/experimental")}>Aula experimental de pilates</Button>,
+        ...avaliaveis.map((m) => <Button key={m} size="sm" variant={r.podeExperimental ? "outline" : undefined} onClick={() => irAvaliar(m)}>Avaliação de {PARA[m]}</Button>),
       ].filter(Boolean),
     };
     else {

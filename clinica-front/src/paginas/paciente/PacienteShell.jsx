@@ -37,7 +37,7 @@ export function PacienteShell({ ativa, children }) {
 /** Regras do back aplicadas no front para mostrar só o que é possível. */
 
 export function PassosPaciente({ atual }) {
-  const passos = [["Conta criada", "Seus dados já estão com a clínica."], ["Avaliação inicial", "Uma por modalidade: pilates e/ou fisioterapia."], ["Liberação", "Depois dela, você agenda a modalidade avaliada."]];
+  const passos = [["Conta criada", "Seus dados já estão com a clínica."], ["Primeiro atendimento", "Aula experimental de pilates e/ou avaliação de fisioterapia."], ["Matrícula", "Depois dele, a clínica faz sua matrícula e você agenda por aqui."]];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {passos.map(([t, d], i) => (

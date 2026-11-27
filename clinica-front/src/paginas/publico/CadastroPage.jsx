@@ -62,7 +62,7 @@ export function CadastroPage() {
           <p className="split-sub">Crie sua conta e acompanhe seu cuidado em poucos passos.</p>
         </div>
         <div className="split-steps">
-          {[["Crie sua conta", "Leva menos de 2 minutos."], ["Faça uma avaliação inicial ou já agende uma consulta", "pilates e/ou fisioterapia"], ["Agende suas sessões", "A clínica libera a modalidade avaliada."]].map(([t, d], i) => (
+          {[["Crie sua conta", "Leva menos de 2 minutos."], ["Marque seu primeiro atendimento", "Aula experimental de pilates e/ou avaliação de fisioterapia"], ["Agende suas sessões", "Depois da matrícula, você agenda por aqui."]].map(([t, d], i) => (
             <div className="step-row" key={t}><div className="step-num">{i + 1}</div><div className="step-text"><strong>{t}</strong><span>{d}</span></div></div>
           ))}
         </div>

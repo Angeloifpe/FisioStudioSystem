@@ -7,61 +7,72 @@ import { EscolherHorario, useEnviar } from "./EscolherHorario";
 import { PacienteShell } from "./PacienteShell";
 import { regrasPaciente } from "./regras";
 import { GET, POST } from "../../servicos/api";
-import { MOD, PARA } from "../../utils/constantes";
 import { fmtQuando } from "../../utils/datas";
+
+// Primeiro atendimento: aula experimental de pilates ou avaliação de fisioterapia
+const TIPOS = {
+  EXPERIMENTAL: { nome: "Aula experimental de pilates", titulo: <>Marque sua aula experimental de <span style={{ color: "var(--primaria)" }}>pilates</span></>, texto: "Conheça o pilates antes de se matricular. É uma aula por pessoa." },
+  FISIOTERAPIA: { nome: "Avaliação de fisioterapia", titulo: <>Marque sua avaliação inicial de <span style={{ color: "var(--primaria)" }}>fisioterapia</span></>, texto: "Escolha o melhor dia e horário. Depois da avaliação, a clínica libera a fisioterapia." },
+};
 
 export function AvaliacaoPage({ query }) {
   const { me, recarregarMe, toast } = useApp();
   const meus = useCarregar(() => GET("/agendamentos/meus"), []);
   const r = regrasPaciente(me, meus.dados);
-  const opcoes = ["PILATES", "FISIOTERAPIA"].filter(r.podeAvaliar);
-  const [para, setPara] = useState(query.para || null);
+  const pode = (t) => (t === "EXPERIMENTAL" ? r.podeExperimental : r.podeAvaliar("FISIOTERAPIA"));
+  const opcoes = ["EXPERIMENTAL", "FISIOTERAPIA"].filter(pode);
+  const inicial = query.para === "FISIOTERAPIA" ? "FISIOTERAPIA" : query.para ? "EXPERIMENTAL" : null;
+  const [tipo, setTipo] = useState(inicial);
   const env = useEnviar();
-  useEffect(() => { if (meus.dados && (!para || !opcoes.includes(para)) && opcoes.length) setPara(opcoes[0]); }, [meus.dados]);
-  // Antes da primeira avaliação, o paciente conta sobre a queixa
+  useEffect(() => { if (meus.dados && (!tipo || !opcoes.includes(tipo)) && opcoes.length) setTipo(opcoes[0]); }, [meus.dados]);
+  // Antes do primeiro atendimento, o paciente conta sobre a queixa
   if (me && me.queixa_registrada === false) return <Redirecionar para={`#/paciente/queixa?proximo=avaliacao${query.para ? `&para=${query.para}` : ""}`} />;
 
   async function confirmar(h) {
-    const ok = await env.enviar(() => POST("/agendamentos", { horario_id: h.id, avaliacao_para: para }));
-    if (ok) { toast(`Avaliação de ${PARA[para]} marcada para ${fmtQuando(h.inicio)}.`); recarregarMe(); ir("#/paciente"); }
+    const experimental = tipo === "EXPERIMENTAL";
+    const ok = await env.enviar(() => POST("/agendamentos", experimental ? { horario_id: h.id, experimental: true } : { horario_id: h.id, avaliacao_para: "FISIOTERAPIA" }));
+    if (ok) { toast(`${TIPOS[tipo].nome} marcada para ${fmtQuando(h.inicio)}.`); recarregarMe(); ir("#/paciente"); }
   }
+  const motivo = (t) => (t === "EXPERIMENTAL" ? (me?.liberado_pilates ? "Você já está matriculado(a)" : "Já marcada ou já feita") : r.liberado("FISIOTERAPIA") ? "Você já está matriculado(a)" : "Já marcada");
 
   return (
     <PacienteShell ativa="inicio">
       <div className="page-title">
         <div>
-          <h1>Marque sua avaliação inicial{para ? <> de <span style={{ color: "var(--primaria)" }}>{PARA[para]}</span></> : ""}</h1>
-          <p>Escolha o melhor dia e horário. Depois da avaliação, a clínica libera a modalidade avaliada.</p>
+          <h1>{tipo ? TIPOS[tipo].titulo : "Marque seu primeiro atendimento"}</h1>
+          <p>{tipo ? TIPOS[tipo].texto : "Escolha o melhor dia e horário."}</p>
         </div>
       </div>
       {meus.carregando && <Carregando />}
       {meus.dados && opcoes.length === 0 && (
         <div className="card" style={{ maxWidth: 620 }}>
-          <h3 style={{ fontSize: 22, marginBottom: 8 }}>Nenhuma avaliação disponível para marcar</h3>
-          <p className="muted">{me?.nova_avaliacao_bloqueada ? "Depois de não ser matriculado(a), uma nova avaliação só pode ser marcada quando a clínica liberar." : "Você já tem avaliação marcada ou já está matriculado(a) nas duas modalidades."}</p>
+          <h3 style={{ fontSize: 22, marginBottom: 8 }}>Nada disponível para marcar</h3>
+          <p className="muted">{me?.nova_avaliacao_bloqueada ? "Depois de não ser matriculado(a), uma nova avaliação só pode ser marcada quando a clínica liberar." : "Você já marcou a aula experimental e a avaliação de fisioterapia, ou já está matriculado(a)."}</p>
           <Button style={{ marginTop: 16 }} variant="outline" onClick={() => ir("#/paciente")}>Voltar ao início</Button>
         </div>
       )}
       {meus.dados && opcoes.length > 0 && (
         <>
           <div className="card card-sm bloco-modalidade" style={{ marginBottom: 20 }}>
-            <Field label="Avaliação para qual modalidade?" required>
+            <Field label="O que você quer marcar?" required>
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                {["PILATES", "FISIOTERAPIA"].map((m) => {
-                  const pode = opcoes.includes(m);
+                {["EXPERIMENTAL", "FISIOTERAPIA"].map((t) => {
+                  const ok = opcoes.includes(t);
                   return (
-                    <label key={m} className={`radio-card ${para === m ? "selected" : ""}`} style={{ flex: 1, minWidth: 200, opacity: pode ? 1 : 0.5, cursor: pode ? "pointer" : "not-allowed" }}>
-                      <input type="radio" style={{ display: "none" }} disabled={!pode} checked={para === m} onChange={() => setPara(m)} />
-                      <span className="radio-dot">{para === m && <span className="inner" />}</span>
-                      <span>{MOD[m]}<br /><small className="muted">{pode ? "Disponível" : r.liberado(m) ? "Você já está matriculado(a)" : "Já marcada"}</small></span>
+                    <label key={t} className={`radio-card ${tipo === t ? "selected" : ""}`} style={{ flex: 1, minWidth: 200, opacity: ok ? 1 : 0.5, cursor: ok ? "pointer" : "not-allowed" }}>
+                      <input type="radio" style={{ display: "none" }} disabled={!ok} checked={tipo === t} onChange={() => setTipo(t)} />
+                      <span className="radio-dot">{tipo === t && <span className="inner" />}</span>
+                      <span>{TIPOS[t].nome}<br /><small className="muted">{ok ? "Disponível" : motivo(t)}</small></span>
                     </label>
                   );
                 })}
               </div>
             </Field>
           </div>
-          <EscolherHorario modalidade="AVALIACAO" onConfirmar={confirmar} textoBotao="Confirmar avaliação"
-            resumo={[["Atendimento", para ? `Avaliação de ${PARA[para]}` : null]]} enviando={env.enviando} erro={env.erro} />
+          {tipo === "EXPERIMENTAL" && <div className="aviso-box" style={{ marginBottom: 20 }}>Se a aula for paga antes (Pix ou aplicativo), ela não pode ser desmarcada e, em caso de falta, conta como dada.</div>}
+          {tipo && <EscolherHorario key={tipo} modalidade={tipo === "EXPERIMENTAL" ? "PILATES" : "AVALIACAO"} diasAFrente={tipo === "EXPERIMENTAL" ? 30 : 60}
+            onConfirmar={confirmar} textoBotao={tipo === "EXPERIMENTAL" ? "Marcar aula experimental" : "Confirmar avaliação"}
+            resumo={[["Atendimento", TIPOS[tipo].nome]]} enviando={env.enviando} erro={env.erro} />}
         </>
       )}
     </PacienteShell>
