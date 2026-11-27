@@ -29,7 +29,7 @@ export function AdminPacientesPage({ query }) {
           {Object.entries(SITUACAO).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
         </select>
       </div>
-      <div className="card table-wrap">
+      <div className="card table-wrap pacientes-card">
         <ErroBox erro={lista.erro} onTentar={lista.recarregar} />
         {lista.carregando && !lista.dados && <Carregando />}
         {lista.dados && lista.dados.length === 0 && <Vazio>Nenhum paciente encontrado.</Vazio>}

@@ -73,3 +73,10 @@
   .pedidos-rolagem{overflow:auto;min-height:0;flex:1 1 auto;}
   .pedidos-rolagem .table th{position:sticky;top:0;z-index:1;background:#fff;}
 }
+
+/* Pacientes (computador): a lista cabe na tela e rola por dentro, com o cabeçalho fixo */
+@media (min-width:901px) and (min-height:560px){
+  .card.pacientes-card{max-height:calc(var(--tela-h) - 300px);min-height:200px;overflow-y:auto;padding-top:0;}
+  :where(.alt-1000) .card.pacientes-card{max-height:calc(var(--tela-h) - 260px);}
+  .pacientes-card .table th{position:sticky;top:0;z-index:1;background:#fff;padding-top:20px;}
+}
