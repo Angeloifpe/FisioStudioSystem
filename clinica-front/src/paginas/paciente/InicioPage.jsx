@@ -8,7 +8,7 @@ import { PacienteShell, PassosPaciente, chipPaciente } from "./PacienteShell";
 import { regrasPaciente, textoPrazo } from "./regras";
 import { GET, POST } from "../../servicos/api";
 import { PARA } from "../../utils/constantes";
-import { DIA_SEMANA_API, fmtDiaCurto, fmtQuando } from "../../utils/datas";
+import { DIA_SEMANA_API, addDias, fmtDiaCurto, fmtQuando } from "../../utils/datas";
 import { primeiroNome } from "../../utils/formatos";
 
 // ---------- Início ----------
@@ -80,6 +80,10 @@ export function PacienteInicioPage({ query }) {
     }
   }
 
+  // Só os próximos 7 dias
+  const limiteSemana = addDias(new Date(), 7).getTime();
+  const daSemana = r.ativos.filter((a) => new Date(a.inicio).getTime() < limiteSemana);
+
   const passoAtual = me?.liberado_pilates || me?.liberado_fisioterapia ? 3 : r.avaliacoesAtivas.length ? 2 : 1;
 
   return (
@@ -107,12 +111,12 @@ export function PacienteInicioPage({ query }) {
           {meus.dados && (
             <div className="card">
               <div className="secao-titulo">
-                <h3>Próximos atendimentos</h3>
-                <a className="btn-text" href="#/paciente/historico">{r.ativos.length > 5 ? `Ver todos (${r.ativos.length})` : "Ver todos"}</a>
+                <h3>Atendimentos da semana</h3>
+                <a className="btn-text" href="#/paciente/historico">{r.ativos.length ? `Ver todos (${r.ativos.length})` : "Ver todos"}</a>
               </div>
-              {r.ativos.length === 0 && <Vazio>Nenhum atendimento marcado.</Vazio>}
+              {daSemana.length === 0 && <Vazio>Nenhum atendimento nos próximos 7 dias.</Vazio>}
               <div>
-                {r.ativos.slice(0, 5).map((a) => (
+                {daSemana.map((a) => (
                   <ItemAtendimento key={a.id} a={a} acoes={<AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={cfg.dados?.antecedencia_aviso_falta_min ?? 1440} />} />
                 ))}
               </div>
