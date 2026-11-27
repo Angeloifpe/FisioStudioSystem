@@ -14,9 +14,10 @@ function Atendimento({ c }) {
 
 function TabelaPedidos({ titulo, lista, vazio, remarcacao }) {
   return (
-    <div className="card table-wrap" style={{ marginBottom: 20 }}>
+    <div className="card pedidos-card">
       <div className="secao-titulo"><h3 style={{ fontSize: 20 }}>{titulo}</h3><Chip color="lilas">{lista.length}</Chip></div>
       {lista.length === 0 ? <Vazio>{vazio}</Vazio> : (
+        <div className="table-wrap pedidos-rolagem">
         <table className="table">
           <thead>
             <tr>
@@ -38,6 +39,7 @@ function TabelaPedidos({ titulo, lista, vazio, remarcacao }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );
@@ -59,10 +61,12 @@ export function AdminPedidosPage() {
       </div>
       <ErroBox erro={recentes.erro} onTentar={recentes.recarregar} />
       {recentes.carregando && <div className="card"><Carregando /></div>}
-      {recentes.dados && <>
-        <TabelaPedidos titulo="Cancelamentos" lista={cancelamentos} vazio="Nenhum cancelamento neste filtro." />
-        <TabelaPedidos titulo="Remarcações" lista={remarcacoes} vazio="Nenhuma remarcação neste filtro." remarcacao />
-      </>}
+      {recentes.dados && (
+        <div className="pedidos-tabelas">
+          <TabelaPedidos titulo="Cancelamentos" lista={cancelamentos} vazio="Nenhum cancelamento neste filtro." />
+          <TabelaPedidos titulo="Remarcações" lista={remarcacoes} vazio="Nenhuma remarcação neste filtro." remarcacao />
+        </div>
+      )}
     </AdminShell>
   );
 }

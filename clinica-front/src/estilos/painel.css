@@ -62,3 +62,14 @@
   .painel-card .tabela-horarios{flex:1;min-height:0;max-height:none;overflow-y:auto;}
   .painel-card .painel-vazio{flex:1;min-height:0;}
 }
+
+/* Pedidos: as duas tabelas cabem na tela (computador); cada uma rola por dentro */
+.pedidos-tabelas{display:flex;flex-direction:column;gap:20px;}
+@media (min-width:901px) and (min-height:560px){
+  .pedidos-tabelas{max-height:calc(var(--tela-h) - 300px);min-height:0;}
+  :where(.alt-1000) .pedidos-tabelas{max-height:calc(var(--tela-h) - 260px);}
+  .pedidos-card{display:flex;flex-direction:column;min-height:0;flex:0 1 auto;}
+  .pedidos-card .secao-titulo{flex-shrink:0;}
+  .pedidos-rolagem{overflow:auto;min-height:0;flex:1 1 auto;}
+  .pedidos-rolagem .table th{position:sticky;top:0;z-index:1;background:#fff;}
+}
