@@ -1,53 +1,27 @@
 /**
- * Preenche a agenda futura com pacientes de demonstração (*@demo.clinica), para
- * a agenda não ficar vazia numa apresentação. Tudo passa pelas regras do banco
- * (matrícula, turma fixa, validação de agendamento); ninguém recebe notificação.
+ * Preenche as vagas da agenda com os pacientes de demonstração que JÁ existem
+ * (*@demo.clinica): não cria nem matricula ninguém. Tudo passa pelas regras do
+ * banco (limite de turmas e de aulas por semana, vagas, um atendimento por
+ * horário); ninguém recebe notificação.
  *
- *   - Pilates: alunos novos matriculados com 2 ou 3 turmas fixas, sempre nas
- *     turmas mais vazias, até ~65% das vagas das aulas abertas
- *   - Fisioterapia: pacientes novos matriculados ocupando ~75% dos horários livres
- *   - Avaliação: pacientes novos aguardando avaliação (com queixa) em ~metade
- *     dos horários livres
+ *   - Pilates: cada aluno matriculado ganha turmas fixas nas turmas mais vazias,
+ *     até 4 por semana (as aulas futuras são reservadas pela turma). Nos dias desta
+ *     semana que já passaram, os alunos entram nas aulas das turmas deles como
+ *     consultas realizadas, com evolução.
+ *   - Fisioterapia: pacientes matriculados em fisioterapia ocupam os horários
+ *     livres (futuros e os desta semana que já passaram, como realizados).
+ *   - Avaliação: pacientes que aguardam avaliação ocupam horários futuros livres.
  *
- * Pode rodar mais de uma vez (só completa o que falta). Remove com
- * limpar-dados-demo.bat, como o resto dos dados de demonstração.
+ * Pode rodar mais de uma vez (só completa o que falta).
  *
- *   npx tsx src/scripts/preencher-agenda-demo.ts
+ *   npm run preencher-agenda-demo
  */
-import type { PoolClient } from 'pg';
 import { pool } from '../db';
-import { gerarHashSenha } from '../senha';
+import { evolucaoDemo } from './evolucoes-demo';
 
 const DOMINIO = '@demo.clinica';
-const META_PILATES = 0.65;
-const META_FISIO = 0.75;
-const META_AVALIACAO = 0.5;
-
-const NOMES = [
-  'Adriana Souza', 'Alessandra Rocha', 'Aline Ferreira', 'Amanda Ribeiro', 'Ana Paula Moura', 'Bianca Freitas',
-  'Camila Andrade', 'Carolina Batista', 'Cecília Nunes', 'Cláudia Araújo', 'Débora Pinheiro', 'Elaine Carvalho',
-  'Fabiana Lima', 'Flávia Gomes', 'Gabriela Moraes', 'Giovana Teles', 'Isabela Correia', 'Jéssica Rezende',
-  'Karina Lopes', 'Lúcia Vieira', 'Mariana Brito', 'Michele Cavalcanti', 'Patrícia Melo', 'Priscila Farias',
-  'Raquel Barbosa', 'Renata Siqueira', 'Roberta Dias', 'Sílvia Mendes', 'Tatiana Queiroz', 'Vanessa Leal',
-  'André Albuquerque', 'Bruno Medeiros', 'Daniel Tavares', 'Felipe Coutinho', 'Gabriel Pacheco', 'Henrique Lins',
-  'João Pedro Arruda', 'Leonardo Sales', 'Lucas Cunha', 'Mateus Galvão', 'Paulo Henrique Vasconcelos', 'Rafael Bezerra',
-  'Ricardo Prado', 'Rodrigo Maciel', 'Thiago Nogueira', 'Vinícius Camargo', 'Wagner Pessoa', 'Yuri Fontes',
-];
-
-const QUEIXAS = [
-  ['Dor no ombro direito ao levantar o braço, principalmente para pentear o cabelo.', 'PILATES'],
-  ['Dor no joelho ao subir escadas e ao agachar, depois que comecei a correr.', 'FISIOTERAPIA'],
-  ['Dor nas costas no fim do dia, de tanto ficar sentado no trabalho.', 'PILATES'],
-  ['Torci o tornozelo jogando futebol e ainda sinto dor ao caminhar.', 'FISIOTERAPIA'],
-  ['Quero melhorar a postura e o condicionamento; sinto o corpo travado.', 'PILATES'],
-  ['Dor no punho e formigamento nos dedos ao digitar.', 'FISIOTERAPIA'],
-  ['Dor no pescoço e dor de cabeça na nuca no fim do expediente.', 'PILATES'],
-  ['Pós-operatório de joelho (menisco), liberado pelo ortopedista para reabilitação.', 'FISIOTERAPIA'],
-  ['Gestante de 5 meses, quero exercícios seguros para aliviar a lombar.', 'PILATES'],
-  ['Dor no calcanhar ao pisar de manhã, piora depois de ficar muito em pé.', 'FISIOTERAPIA'],
-] as const;
-
-const slug = (nome: string) => nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]+/g, '.').replace(/^\.|\.$/g, '');
+const META_FISIO = 0.8;
+const TZ = 'America/Sao_Paulo';
 
 async function main() {
   const c = await pool.connect();
@@ -55,29 +29,6 @@ async function main() {
     await c.query('BEGIN');
     const admin = (await c.query(`SELECT id FROM usuarios WHERE papel = 'ADMIN' ORDER BY criado_em LIMIT 1`)).rows[0]?.id;
     if (!admin) throw new Error('Nenhuma conta da clínica encontrada');
-    const hash = await gerarHashSenha('demo123');
-    let seq = (await c.query(`SELECT count(*)::int n FROM pacientes`)).rows[0].n + 100;
-    let proximoNome = 0;
-
-    /** Cria (ou reaproveita) um paciente demo novo. */
-    async function novoPaciente(): Promise<string> {
-      for (;;) {
-        const nome = NOMES[proximoNome % NOMES.length] + (proximoNome >= NOMES.length ? ` ${Math.floor(proximoNome / NOMES.length) + 1}` : '');
-        proximoNome++;
-        const email = `${slug(nome)}${DOMINIO}`;
-        const existe = await c.query(`SELECT 1 FROM usuarios WHERE email = $1`, [email]);
-        if (existe.rowCount) continue;
-        seq++;
-        const u = await c.query(`INSERT INTO usuarios (email, senha_hash, papel) VALUES ($1, $2, 'PACIENTE') RETURNING id`, [email, hash]);
-        const nasc = `19${60 + (seq % 40)}-${String((seq % 12) + 1).padStart(2, '0')}-${String((seq % 27) + 1).padStart(2, '0')}`;
-        const p = await c.query(
-          `INSERT INTO pacientes (usuario_id, nome_completo, cpf, data_nascimento, telefone, endereco)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [u.rows[0].id, nome, String(80000000000 + seq * 7907), nasc, `8199${String(700000 + seq).slice(-6)}`, 'Sanharó/PE'],
-        );
-        return p.rows[0].id as string;
-      }
-    }
 
     async function tentar(sql: string, params: unknown[]): Promise<boolean> {
       await c.query('SAVEPOINT t');
@@ -85,80 +36,121 @@ async function main() {
       catch { await c.query('ROLLBACK TO SAVEPOINT t'); return false; }
     }
 
-    // ---------------- Pilates ----------------
-    const ocupacaoPilates = async () => (await c.query(
-      `SELECT sum(h.capacidade)::int vagas,
+    /** Agenda num horário que já passou e registra como realizado, com evolução. */
+    async function realizadoNoPassado(pac: string, horario: string, modalidade: string, fixo?: string): Promise<boolean> {
+      await c.query('SAVEPOINT p');
+      try {
+        const a = await c.query(
+          `INSERT INTO agendamentos (paciente_id, horario_id, fixo_id) VALUES ($1, $2, $3) RETURNING id`, [pac, horario, fixo ?? null]);
+        const id = a.rows[0].id as string;
+        await c.query(`UPDATE agendamentos SET status = 'REALIZADO', presenca_registrada_em = now() WHERE id = $1`, [id]);
+        await c.query(
+          `INSERT INTO registros_atendimento (paciente_id, agendamento_id, data_atendimento, observacoes, criado_por)
+           SELECT $1, $2, (h.inicio AT TIME ZONE $4)::date, $3, $5 FROM horarios h WHERE h.id = $6`,
+          [pac, id, evolucaoDemo(modalidade, id), TZ, admin, horario]);
+        await c.query('RELEASE SAVEPOINT p');
+        return true;
+      } catch { await c.query('ROLLBACK TO SAVEPOINT p'); return false; }
+    }
+
+    const ocupacao = async (modalidade: string) => (await c.query(
+      `SELECT count(*)::int horarios, sum(h.capacidade)::int vagas,
               sum((SELECT count(*) FROM agendamentos a WHERE a.horario_id = h.id AND a.status <> 'CANCELADO'))::int ocupadas
-         FROM horarios h WHERE h.modalidade = 'PILATES' AND h.inicio > now() AND NOT h.cancelado AND NOT h.bloqueado`)).rows[0];
-    const turmas = (await c.query(`SELECT dia_semana, to_char(inicio, 'HH24:MI') hora FROM pilates_grade WHERE dia_semana BETWEEN 1 AND 5`)).rows as { dia_semana: number; hora: string }[];
-    let alunosNovos = 0;
-    for (let i = 0; i < 80; i++) {
-      const o = await ocupacaoPilates();
-      if (!o.vagas || o.ocupadas / o.vagas >= META_PILATES) break;
-      const pac = await novoPaciente();
-      await c.query(`SELECT fn_matricular_paciente($1, TRUE, FALSE, 'Matrícula de demonstração', $2)`, [pac, admin]);
-      // Turmas mais vazias primeiro, uma por dia da semana
-      const lotacao = (await c.query(
-        `SELECT g.dia_semana, to_char(g.inicio, 'HH24:MI') hora, count(f.id)::int fixos
-           FROM pilates_grade g LEFT JOIN pilates_fixos f ON f.ativo AND f.dia_semana = g.dia_semana AND f.hora = g.inicio
-          GROUP BY 1, 2 ORDER BY 3, random()`)).rows as { dia_semana: number; hora: string; fixos: number }[];
-      const quantas = 2 + (i % 3 === 0 ? 1 : 0);
-      const dias = new Set<number>();
-      for (const t of lotacao) {
-        if (dias.size >= quantas) break;
-        if (dias.has(t.dia_semana) || t.fixos >= 7 || !turmas.some((x) => x.dia_semana === t.dia_semana && x.hora === t.hora)) continue;
-        if (await tentar(`SELECT fn_fixar_pilates($1, $2::smallint, $3::time)`, [pac, t.dia_semana, t.hora])) dias.add(t.dia_semana);
+         FROM horarios h WHERE h.modalidade = $1 AND h.inicio > now() AND NOT h.cancelado AND NOT h.bloqueado`, [modalidade])).rows[0];
+
+    // ---------------- Pilates: mais turmas fixas para os alunos que já existem ----------------
+    const alunos = (await c.query(
+      `SELECT p.id FROM pacientes p JOIN usuarios u ON u.id = p.usuario_id
+        WHERE u.email LIKE '%' || $1 AND p.situacao = 'LIBERADO' AND p.liberado_pilates ORDER BY p.nome_completo`, [DOMINIO])).rows.map((r) => r.id as string);
+    let turmasNovas = 0;
+    for (let rodada = 0; rodada < 4; rodada++) {
+      for (const pac of alunos) {
+        const meus = (await c.query(`SELECT dia_semana FROM pilates_fixos WHERE paciente_id = $1 AND ativo`, [pac])).rows.map((r) => r.dia_semana as number);
+        if (meus.length >= 4) continue;
+        // Turma mais vazia num dia em que o aluno ainda não tem turma
+        const opcoes = (await c.query(
+          `SELECT g.dia_semana, to_char(g.inicio, 'HH24:MI') hora, count(f.id)::int fixos
+             FROM pilates_grade g LEFT JOIN pilates_fixos f ON f.ativo AND f.dia_semana = g.dia_semana AND f.hora = g.inicio
+            WHERE g.dia_semana BETWEEN 1 AND 5 AND NOT (g.dia_semana = ANY ($1::smallint[]))
+            GROUP BY 1, 2 HAVING count(f.id) < 7 ORDER BY 3, random()`, [meus])).rows;
+        for (const t of opcoes) {
+          if (await tentar(`SELECT fn_fixar_pilates($1, $2::smallint, $3::time)`, [pac, t.dia_semana, t.hora])) { turmasNovas++; break; }
+        }
       }
-      alunosNovos++;
+    }
+
+    // Dias desta semana que já passaram: alunos entram nas aulas das turmas deles (realizadas)
+    let pilatesPassado = 0;
+    const aulasPassadas = (await c.query(
+      `SELECT h.id, fn_dia_semana(h.inicio) dia, fn_hora_local(h.inicio) hora
+         FROM horarios h
+        WHERE h.modalidade = 'PILATES' AND NOT h.cancelado AND h.inicio <= now()
+          AND h.inicio >= date_trunc('week', now() AT TIME ZONE $1) AT TIME ZONE $1
+        ORDER BY h.inicio`, [TZ])).rows;
+    for (const aula of aulasPassadas) {
+      const dafTurma = (await c.query(
+        `SELECT f.id, f.paciente_id FROM pilates_fixos f
+          WHERE f.ativo AND f.dia_semana = $1 AND f.hora = $2
+            AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = $3 AND a.paciente_id = f.paciente_id)`,
+        [aula.dia, aula.hora, aula.id])).rows;
+      for (const f of dafTurma) if (await realizadoNoPassado(f.paciente_id, aula.id, 'PILATES', f.id)) pilatesPassado++;
     }
 
     // ---------------- Fisioterapia ----------------
-    const livresFisio = (await c.query(
-      `SELECT h.id FROM horarios h
-        WHERE h.modalidade = 'FISIOTERAPIA' AND h.inicio > now() AND NOT h.cancelado AND NOT h.bloqueado
-          AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = h.id AND a.status <> 'CANCELADO')
-        ORDER BY h.inicio`)).rows.map((r) => r.id as string);
-    const totalFisio = (await c.query(`SELECT count(*)::int n FROM horarios WHERE modalidade = 'FISIOTERAPIA' AND inicio > now() AND NOT cancelado AND NOT bloqueado`)).rows[0].n;
-    const ocupadosFisio = totalFisio - livresFisio.length;
-    const aMarcarFisio = Math.max(0, Math.round(totalFisio * META_FISIO) - ocupadosFisio);
-    const pacientesFisio: string[] = [];
-    for (let i = 0; i < Math.max(1, Math.ceil(aMarcarFisio / 4)); i++) {
-      const pac = await novoPaciente();
-      await c.query(`SELECT fn_matricular_paciente($1, FALSE, TRUE, 'Matrícula de demonstração', $2)`, [pac, admin]);
-      pacientesFisio.push(pac);
-    }
-    let fisioMarcadas = 0;
-    const passo = livresFisio.length / Math.max(1, aMarcarFisio);
-    for (let i = 0; i < aMarcarFisio && fisioMarcadas < aMarcarFisio; i++) {
-      const h = livresFisio[Math.floor(i * passo)];
-      for (let k = 0; k < pacientesFisio.length; k++) {
-        const pac = pacientesFisio[(i + k) % pacientesFisio.length];
-        if (await tentar(`INSERT INTO agendamentos (paciente_id, horario_id) VALUES ($1, $2)`, [pac, h])) { fisioMarcadas++; break; }
+    const pacFisio = (await c.query(
+      `SELECT p.id FROM pacientes p JOIN usuarios u ON u.id = p.usuario_id
+        WHERE u.email LIKE '%' || $1 AND p.situacao = 'LIBERADO' AND p.liberado_fisioterapia ORDER BY p.nome_completo`, [DOMINIO])).rows.map((r) => r.id as string);
+    let fisioFuturo = 0, fisioPassado = 0;
+    if (pacFisio.length) {
+      const total = (await ocupacao('FISIOTERAPIA')).horarios;
+      const livres = (await c.query(
+        `SELECT h.id, h.inicio <= now() AS passou FROM horarios h
+          WHERE h.modalidade = 'FISIOTERAPIA' AND NOT h.cancelado AND NOT h.bloqueado
+            AND h.inicio >= date_trunc('week', now() AT TIME ZONE $1) AT TIME ZONE $1
+            AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = h.id AND a.status <> 'CANCELADO')
+          ORDER BY h.inicio`, [TZ])).rows;
+      const ocupadasFuturo = (await ocupacao('FISIOTERAPIA')).ocupadas;
+      let metaFuturo = Math.max(0, Math.round(total * META_FISIO) - ocupadasFuturo);
+      let vez = 0;
+      for (const h of livres) {
+        if (!h.passou && metaFuturo <= 0) continue;
+        for (let k = 0; k < pacFisio.length; k++) {
+          const pac = pacFisio[(vez + k) % pacFisio.length];
+          const ok = h.passou
+            ? await realizadoNoPassado(pac, h.id, 'FISIOTERAPIA')
+            : await tentar(`INSERT INTO agendamentos (paciente_id, horario_id) VALUES ($1, $2)`, [pac, h.id]);
+          if (ok) { vez++; if (h.passou) fisioPassado++; else { fisioFuturo++; metaFuturo--; } break; }
+        }
       }
     }
 
-    // ---------------- Avaliação ----------------
+    // ---------------- Avaliação: quem aguarda avaliação ----------------
+    const aguardando = (await c.query(
+      `SELECT p.id, CASE WHEN q.queixa_principal ILIKE ANY (ARRAY['%joelho%','%tornozelo%','%punho%','%ombro%','%cirurgia%','%operat%']) THEN 'FISIOTERAPIA' ELSE 'PILATES' END AS para
+         FROM pacientes p JOIN usuarios u ON u.id = p.usuario_id LEFT JOIN queixas_pacientes q ON q.paciente_id = p.id
+        WHERE u.email LIKE '%' || $1 AND p.situacao = 'AGUARDANDO_AVALIACAO'
+          AND NOT EXISTS (SELECT 1 FROM agendamentos a JOIN horarios h ON h.id = a.horario_id
+                           WHERE a.paciente_id = p.id AND h.modalidade = 'AVALIACAO' AND a.status = 'AGENDADO' AND h.inicio > now())`,
+      [DOMINIO])).rows;
     const livresAval = (await c.query(
       `SELECT h.id FROM horarios h
         WHERE h.modalidade = 'AVALIACAO' AND h.inicio > now() AND NOT h.cancelado AND NOT h.bloqueado
           AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = h.id AND a.status <> 'CANCELADO')
         ORDER BY h.inicio`)).rows.map((r) => r.id as string);
-    const totalAval = (await c.query(`SELECT count(*)::int n FROM horarios WHERE modalidade = 'AVALIACAO' AND inicio > now() AND NOT cancelado AND NOT bloqueado`)).rows[0].n;
-    const aMarcarAval = Math.max(0, Math.round(totalAval * META_AVALIACAO) - (totalAval - livresAval.length));
-    let avalMarcadas = 0;
-    const passoAval = livresAval.length / Math.max(1, aMarcarAval);
-    for (let i = 0; i < aMarcarAval; i++) {
-      const [queixa, para] = QUEIXAS[i % QUEIXAS.length];
-      const pac = await novoPaciente();
-      await c.query(`SELECT fn_salvar_queixa($1, $2, (current_date - make_interval(months => $3))::date, NULL, TRUE)`, [pac, queixa, 1 + (i % 6)]);
-      if (await tentar(`INSERT INTO agendamentos (paciente_id, horario_id, avaliacao_para) VALUES ($1, $2, $3)`, [pac, livresAval[Math.floor(i * passoAval)], para])) avalMarcadas++;
+    let avaliacoes = 0;
+    const usados = new Set<string>();
+    for (const pac of aguardando) {
+      for (const h of livresAval) {
+        if (usados.has(h)) continue;
+        if (await tentar(`INSERT INTO agendamentos (paciente_id, horario_id, avaliacao_para) VALUES ($1, $2, $3)`, [pac.id, h, pac.para])) { usados.add(h); avaliacoes++; break; }
+      }
     }
 
     await c.query('COMMIT');
-    const o = await ocupacaoPilates();
-    console.log(`Pilates: ${alunosNovos} aluno(s) novo(s); ocupação ${Math.round((100 * o.ocupadas) / o.vagas)}% (${o.ocupadas}/${o.vagas}).`);
-    console.log(`Fisioterapia: ${fisioMarcadas} sessão(ões) marcada(s) para ${pacientesFisio.length} paciente(s) novo(s).`);
-    console.log(`Avaliação: ${avalMarcadas} avaliação(ões) marcada(s).`);
+    const p = await ocupacao('PILATES'), f = await ocupacao('FISIOTERAPIA'), a = await ocupacao('AVALIACAO');
+    console.log(`Pilates: ${turmasNovas} turma(s) fixa(s) nova(s) para ${alunos.length} aluno(s); ${pilatesPassado} aula(s) realizada(s) nesta semana; futuro ${Math.round((100 * p.ocupadas) / p.vagas)}% (${p.ocupadas}/${p.vagas}).`);
+    console.log(`Fisioterapia: ${fisioFuturo} sessão(ões) futura(s) e ${fisioPassado} realizada(s) nesta semana; futuro ${f.ocupadas}/${f.horarios}.`);
+    console.log(`Avaliação: ${avaliacoes} marcada(s); futuro ${a.ocupadas}/${a.horarios}.`);
   } catch (e) {
     await c.query('ROLLBACK');
     throw e;
