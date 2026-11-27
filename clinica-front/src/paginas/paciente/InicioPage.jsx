@@ -8,7 +8,7 @@ import { PacienteShell, PassosPaciente, chipPaciente } from "./PacienteShell";
 import { regrasPaciente, textoPrazo } from "./regras";
 import { GET, POST } from "../../servicos/api";
 import { PARA } from "../../utils/constantes";
-import { DIA_SEMANA_API, addDias, fmtDiaCurto, fmtQuando } from "../../utils/datas";
+import { DIA_SEMANA_API, addDias, fmtDiaCurto, fmtQuando, segundaDaSemana } from "../../utils/datas";
 import { primeiroNome } from "../../utils/formatos";
 
 // ---------- Início ----------
@@ -80,8 +80,8 @@ export function PacienteInicioPage({ query }) {
     }
   }
 
-  // Só os próximos 7 dias
-  const limiteSemana = addDias(new Date(), 7).getTime();
+  // Só os desta semana (até domingo)
+  const limiteSemana = addDias(segundaDaSemana(new Date()), 7).getTime();
   const daSemana = r.ativos.filter((a) => new Date(a.inicio).getTime() < limiteSemana);
 
   const passoAtual = me?.liberado_pilates || me?.liberado_fisioterapia ? 3 : r.avaliacoesAtivas.length ? 2 : 1;
@@ -96,8 +96,8 @@ export function PacienteInicioPage({ query }) {
         </div>
       </div>
       <ErroBox erro={meus.erro} onTentar={meus.recarregar} />
-      <div className="cols">
-        <div className="col" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <div className="cols inicio-cols">
+        <div className="col inicio-col" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {!meus.dados && meus.carregando && <div className="card"><Carregando /></div>}
           {passo && (
             <div className={`card passo-card passo-${passo.cor}`}>
@@ -109,13 +109,13 @@ export function PacienteInicioPage({ query }) {
           )}
 
           {meus.dados && (
-            <div className="card">
+            <div className="card inicio-semana">
               <div className="secao-titulo">
                 <h3>Atendimentos da semana</h3>
                 <a className="btn-text" href="#/paciente/historico">{r.ativos.length ? `Ver todos (${r.ativos.length})` : "Ver todos"}</a>
               </div>
-              {daSemana.length === 0 && <Vazio>Nenhum atendimento nos próximos 7 dias.</Vazio>}
-              <div>
+              {daSemana.length === 0 && <Vazio>Nenhum atendimento até domingo.</Vazio>}
+              <div className="inicio-lista">
                 {daSemana.map((a) => (
                   <ItemAtendimento key={a.id} a={a} acoes={<AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={cfg.dados?.antecedencia_aviso_falta_min ?? 1440} />} />
                 ))}

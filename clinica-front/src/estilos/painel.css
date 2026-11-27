@@ -117,3 +117,17 @@
   :where(.alt-800) .ficha-lateral h3{font-size:17px!important;}
   :where(.alt-800) .ficha-acoes .btn{padding:7px 10px;font-size:13px;flex-basis:120px;}
 }
+
+/* Início do paciente (computador): "Atendimentos da semana" ocupa a altura que sobra
+   na coluna; a lista rola por dentro e a página não rola */
+@media (min-width:901px) and (min-height:560px){
+  .inicio-cols{align-items:flex-start;}
+  .inicio-col{height:calc(var(--tela-h) - 230px);min-height:360px;}
+  :where(.alt-1000) .inicio-col{height:calc(var(--tela-h) - 200px);}
+  .inicio-col > .card{flex-shrink:0;}
+  .card.inicio-semana{flex:1 1 auto;min-height:200px;display:flex;flex-direction:column;}
+  .inicio-semana .inicio-lista{flex:1;min-height:0;overflow-y:auto;}
+  .inicio-semana > .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 230px);min-height:360px;overflow-y:auto;}
+  :where(.alt-1000) .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 200px);}
+}
