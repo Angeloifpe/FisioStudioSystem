@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Carregando, ErroBox } from "../../componentes/basicos";
 import { useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
-import { GET, gravarArmazenado, lerArmazenado } from "../../servicos/api";
+import { GET, POST, PUT } from "../../servicos/api";
 import { PROFISSIONAL, SITUACAO } from "../../utils/constantes";
 import { fmtDataBR } from "../../utils/datas";
 import { fmtCPF, hojeISO } from "../../utils/formatos";
@@ -11,17 +11,20 @@ import { AdminShell } from "./AdminShell";
 // ===========================================================================
 // Documentos: evolução, contratos e termos do paciente (igual ao Figma, /Documentos)
 //
+// Salvos no banco (tabela documentos, rota /documentos): "Salvar rascunho" guarda
+// o rascunho; "Gerar PDF" marca o documento como gerado e abre a impressão do
+// navegador ("Salvar como PDF"). O Histórico lista os documentos do paciente.
 // Ainda não há texto oficial dos termos e contratos: a pré-visualização mostra
-// linhas no lugar do texto-modelo. O rascunho fica salvo neste navegador e o
-// PDF sai pela impressão do navegador ("Salvar como PDF").
+// linhas no lugar do texto-modelo.
 // ===========================================================================
 export const TIPOS_DOCUMENTO = [
-  { key: "evolucao", nome: "Evolução", sub: "Registro de cada sessão" },
-  { key: "contrato-regras", nome: "Contrato de regras", sub: "Regras de uso da clínica", titulo: "Contrato de regras de uso da clínica" },
-  { key: "contrato-distrato", nome: "Contrato de distrato", sub: "Encerramento do contrato", titulo: "Contrato de distrato" },
-  { key: "termo", nome: "Termo de consentimento", sub: "Consentimento livre e esclarecido", titulo: "Termo de consentimento livre e esclarecido", tituloDoc: "Termo de Consentimento Livre e Esclarecido" },
-  { key: "autorizacao-foto", nome: "Autorização de foto", sub: "Uso de imagem do paciente", titulo: "Autorização de uso de imagem", tituloDoc: "Autorização de Uso de Imagem" },
+  { key: "evolucao", api: "EVOLUCAO", nome: "Evolução", sub: "Registro de cada sessão" },
+  { key: "contrato-regras", api: "CONTRATO_REGRAS", nome: "Contrato de regras", sub: "Regras de uso da clínica", titulo: "Contrato de regras de uso da clínica" },
+  { key: "contrato-distrato", api: "CONTRATO_DISTRATO", nome: "Contrato de distrato", sub: "Encerramento do contrato", titulo: "Contrato de distrato" },
+  { key: "termo", api: "TERMO_CONSENTIMENTO", nome: "Termo de consentimento", sub: "Consentimento livre e esclarecido", titulo: "Termo de consentimento livre e esclarecido", tituloDoc: "Termo de Consentimento Livre e Esclarecido" },
+  { key: "autorizacao-foto", api: "AUTORIZACAO_FOTO", nome: "Autorização de foto", sub: "Uso de imagem do paciente", titulo: "Autorização de uso de imagem", tituloDoc: "Autorização de Uso de Imagem" },
 ];
+export const tipoPorApi = (api) => TIPOS_DOCUMENTO.find((t) => t.api === api);
 
 const APARELHOS = ["Cadilac", "Chair", "Wall Unit", "Reformer", "Barrel", "Mat (solo)"];
 const LOCAIS = ["MMSS", "MMII", "Coluna"];
@@ -43,12 +46,11 @@ function termoVazio(tipo) {
   };
 }
 const vazio = (tipo) => (tipo === "evolucao" ? evolucaoVazia() : termoVazio(tipo));
-const chaveRascunho = (tipo, pid) => `fisio_doc_${tipo}_${pid || "sem-paciente"}`;
-
-/** Rascunho salvo neste navegador para o documento e paciente, ou um documento em branco. */
-function abrirRascunho(tipo, pid) {
-  const salvo = lerArmazenado(chaveRascunho(tipo, pid));
-  try { return salvo ? { ...vazio(tipo), ...JSON.parse(salvo) } : vazio(tipo); } catch { return vazio(tipo); }
+const docEmBranco = (tipo, pid) => ({ tipo, pid, id: null, status: null, geradoEm: null, dados: vazio(tipo) });
+/** Documento vindo da API → estado da tela. */
+function docDaApi(r) {
+  const tipo = tipoPorApi(r.tipo).key;
+  return { tipo, pid: r.paciente_id, id: r.id, status: r.status, geradoEm: r.gerado_em, dados: { ...vazio(tipo), ...r.dados, data: String(r.data_documento).slice(0, 10) } };
 }
 
 function iniciais(nome) {
@@ -61,43 +63,85 @@ export function AdminDocumentosPage({ query }) {
   const pacientes = useCarregar(() => GET("/pacientes"), []);
   // Documento aberto: tipo + paciente + dados mudam juntos (o formulário de um
   // tipo nunca recebe os dados de outro)
-  const [doc, setDoc] = useState(() => {
-    const t = TIPOS_DOCUMENTO.some((x) => x.key === query.tipo) ? query.tipo : "evolucao";
-    return { tipo: t, pid: query.paciente || "", dados: abrirRascunho(t, query.paciente || "") };
-  });
+  const [doc, setDoc] = useState(() => docEmBranco(TIPOS_DOCUMENTO.some((x) => x.key === query.tipo) ? query.tipo : "evolucao", query.paciente || ""));
   const { tipo, pid, dados } = doc;
-  const setTipo = (t) => setDoc((d) => ({ ...d, tipo: t, dados: abrirRascunho(t, d.pid) }));
-  const setPid = (p) => setDoc((d) => ({ ...d, pid: p, dados: abrirRascunho(d.tipo, p) }));
   const setDados = (fn) => setDoc((d) => ({ ...d, dados: typeof fn === "function" ? fn(d.dados) : fn }));
+  const [abrindo, setAbrindo] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState(null);
   const [previaMobile, setPreviaMobile] = useState(false);
+  const pedido = useRef(0);
 
   const info = TIPOS_DOCUMENTO.find((t) => t.key === tipo);
   const paciente = (pacientes.dados || []).find((p) => p.id === pid) || null;
 
+  /** Abre o rascunho mais recente deste documento para o paciente (ou um em branco). */
+  async function abrir(t, p) {
+    const n = ++pedido.current;
+    setDoc(docEmBranco(t, p)); setErro(null);
+    if (!p) return;
+    setAbrindo(true);
+    try {
+      const api = TIPOS_DOCUMENTO.find((x) => x.key === t).api;
+      const lista = await GET(`/documentos?paciente_id=${p}&tipo=${api}&status=RASCUNHO`);
+      if (lista.length && n === pedido.current) {
+        const r = await GET(`/documentos/${lista[0].id}`);
+        if (n === pedido.current) setDoc(docDaApi(r));
+      }
+    } catch (x) { if (n === pedido.current) setErro(x); } finally { if (n === pedido.current) setAbrindo(false); }
+  }
+  const setTipo = (t) => abrir(t, pid);
+  const setPid = (p) => abrir(tipo, p);
+
+  // Abrir pelo Histórico (?doc=id) ou o rascunho do paciente/tipo do endereço
+  useEffect(() => {
+    if (query.doc) {
+      const n = ++pedido.current;
+      setAbrindo(true);
+      GET(`/documentos/${query.doc}`)
+        .then((r) => { if (n === pedido.current) setDoc(docDaApi(r)); })
+        .catch((x) => { if (n === pedido.current) setErro(x); })
+        .finally(() => { if (n === pedido.current) setAbrindo(false); });
+    } else if (pid) abrir(tipo, pid);
+  }, [query.doc]);
+
   // Primeiro paciente liberado da lista quando nenhum foi escolhido
   useEffect(() => {
-    if (!pid && pacientes.dados?.length) setPid((pacientes.dados.find((p) => p.situacao === "LIBERADO") || pacientes.dados[0]).id);
+    if (!pid && !query.doc && pacientes.dados?.length) setPid((pacientes.dados.find((p) => p.situacao === "LIBERADO") || pacientes.dados[0]).id);
   }, [pacientes.dados]);
 
   const muda = (campo, valor) => setDados((d) => ({ ...d, [campo]: valor }));
 
-  function salvarRascunho() {
-    gravarArmazenado(chaveRascunho(tipo, pid), JSON.stringify(dados));
-    toast("Rascunho salvo neste computador");
+  /** Grava no banco (cria na primeira vez). Devolve true se deu certo. */
+  async function gravar(gerar) {
+    if (!paciente) { toast("Escolha o paciente", true); return false; }
+    setSalvando(true);
+    try {
+      const corpo = { data_documento: dados.data, dados, gerar };
+      const r = doc.id ? await PUT(`/documentos/${doc.id}`, corpo) : await POST("/documentos", { ...corpo, paciente_id: pid, tipo: info.api });
+      setDoc((d) => (d.pid === pid && d.tipo === tipo ? { ...d, id: r.id, status: r.status, geradoEm: r.gerado_em } : d));
+      return true;
+    } catch (x) { toast(x.message, true); return false; } finally { setSalvando(false); }
   }
-  function gerarPdf() {
-    if (!paciente) { toast("Escolha o paciente", true); return; }
+  async function salvarRascunho() { if (await gravar(false)) toast(doc.status === "GERADO" ? "Documento atualizado" : "Rascunho salvo"); }
+  async function gerarPdf() {
+    if (!(await gravar(true))) return;
     const titulo = document.title;
     document.title = `${info.nome} - ${paciente.nome_completo} - ${fmtDataBR(dados.data)}`;
     window.print();
     document.title = titulo;
   }
+  /** Depois de gerar, começa um documento novo do mesmo tipo (ex.: a evolução da próxima sessão). */
+  const novoDocumento = () => setDoc(docEmBranco(tipo, pid));
 
-  const folha = <FolhaDocumento tipo={tipo} dados={dados} paciente={paciente} />;
+  const rotuloStatus = doc.status === "GERADO" ? `Gerado em ${fmtDataBR(doc.geradoEm)}` : "Rascunho";
+  const textoSalvar = doc.status === "GERADO" ? "Salvar alterações" : "Salvar rascunho";
+  const folha = abrindo ? <Carregando texto="Abrindo documento..." /> : <FolhaDocumento tipo={tipo} dados={dados} paciente={paciente} />;
   const acoes = (
     <div className="doc-acoes">
-      <Button variant="outline" onClick={salvarRascunho}>Salvar rascunho</Button>
-      <Button onClick={gerarPdf}>Gerar PDF</Button>
+      {doc.status === "GERADO" && <Button variant="text" onClick={novoDocumento}>Novo documento</Button>}
+      <Button variant="outline" carregando={salvando} onClick={salvarRascunho}>{textoSalvar}</Button>
+      <Button carregando={salvando} onClick={gerarPdf}>Gerar PDF</Button>
     </div>
   );
 
@@ -108,12 +152,12 @@ export function AdminDocumentosPage({ query }) {
           <div className="page-title">
             <div>
               <h1>{tituloFolha(tipo, dados)}</h1>
-              <p>Rascunho · {paciente?.nome_completo || "sem paciente"} · {fmtDataBR(dados.data)}</p>
+              <p>{rotuloStatus} · {paciente?.nome_completo || "sem paciente"} · {fmtDataBR(dados.data)}</p>
             </div>
           </div>
           <div className="doc-fundo">{folha}</div>
           <div className="doc-acoes-mobile">
-            <Button size="lg" onClick={gerarPdf}>Gerar PDF</Button>
+            <Button size="lg" carregando={salvando} onClick={gerarPdf}>Gerar PDF</Button>
             <Button size="lg" variant="outline" onClick={() => setPreviaMobile(false)}>Voltar para editar</Button>
           </div>
         </div>
@@ -152,22 +196,24 @@ export function AdminDocumentosPage({ query }) {
             <div className="card doc-card doc-form">
               <h3 className="doc-card-titulo">{tipo === "evolucao" ? "Evolução da sessão" : info.titulo}</h3>
               <ErroBox erro={pacientes.erro} onTentar={pacientes.recarregar} />
+              <ErroBox erro={erro} onTentar={() => abrir(tipo, pid)} />
               {pacientes.carregando ? <Carregando /> : <SeletorPaciente pacientes={pacientes.dados || []} valor={pid} onChange={setPid} paciente={paciente} />}
-              {tipo === "evolucao"
+              {abrindo ? <Carregando texto="Abrindo documento..." /> : tipo === "evolucao"
                 ? <FormEvolucao d={dados} muda={muda} setDados={setDados} />
                 : <FormTermo tipo={tipo} d={dados} muda={muda} />}
               {acoes}
             </div>
 
             <div className="card doc-card doc-previa">
-              <div className="doc-previa-topo"><h3 className="doc-card-titulo">Pré-visualização</h3><span className="chip chip-cinza">Rascunho</span></div>
+              <div className="doc-previa-topo"><h3 className="doc-card-titulo">Pré-visualização</h3><span className={`chip ${doc.status === "GERADO" ? "chip-verde" : "chip-cinza"}`}>{rotuloStatus}</span></div>
               <div className="doc-fundo">{folha}</div>
             </div>
           </div>
 
           <div className="doc-acoes-mobile doc-acoes-form-mobile">
-            <Button size="lg" onClick={gerarPdf}>Gerar PDF</Button>
-            <Button size="lg" variant="outline" onClick={salvarRascunho}>Salvar rascunho</Button>
+            <Button size="lg" carregando={salvando} onClick={gerarPdf}>Gerar PDF</Button>
+            <Button size="lg" variant="outline" carregando={salvando} onClick={salvarRascunho}>{textoSalvar}</Button>
+            {doc.status === "GERADO" && <Button size="lg" variant="text" onClick={novoDocumento}>Novo documento</Button>}
           </div>
         </>
       )}
@@ -322,6 +368,27 @@ function FormTermo({ tipo, d, muda }) {
 }
 
 // ---------- Folha A4 (pré-visualização e impressão) ----------
+/** Topo da folha: logo da clínica e quem atende, nas cores do tema. */
+function CabecalhoFolha() {
+  return (
+    <div className="doc-folha-cab">
+      <img src="img/logo-circular.png" alt="" />
+      <div>
+        <strong>FisioStudio</strong>
+        <span>Fisioterapia e Pilates</span>
+      </div>
+      <div className="doc-folha-cab-prof">
+        <span>{PROFISSIONAL.nome}</span>
+        <span>{PROFISSIONAL.cargo} · {PROFISSIONAL.crefito}</span>
+      </div>
+    </div>
+  );
+}
+
+function RodapeFolha() {
+  return <div className="doc-folha-rodape">FisioStudio · Fisioterapia e Pilates · {PROFISSIONAL.cidade}</div>;
+}
+
 function tituloFolha(tipo, d) {
   if (tipo === "evolucao") return d.modalidade === "FISIOTERAPIA" ? "Evolução da Fisioterapia" : "Evolução do Pilates";
   const t = TIPOS_DOCUMENTO.find((x) => x.key === tipo);
@@ -338,6 +405,7 @@ function FolhaDocumento({ tipo, dados: d, paciente }) {
     if (!d.aparelhos) return null;
     return (
       <div className="doc-folha">
+        <CabecalhoFolha />
         <p className="doc-folha-titulo">{tituloFolha(tipo, d)}</p>
         <p className="doc-folha-forte">Data: {fmtDataBR(d.data)}</p>
         <p className="doc-folha-forte">Paciente: {nome}</p>
@@ -358,12 +426,14 @@ function FolhaDocumento({ tipo, dados: d, paciente }) {
             <span className="forte">{PROFISSIONAL.nome}</span><span>{PROFISSIONAL.cargo}</span><span className="suave">{PROFISSIONAL.crefito}</span>
           </div>
         )}
+        <RodapeFolha />
       </div>
     );
   }
   if (!d.autoriza) return null;
   return (
     <div className="doc-folha">
+      <CabecalhoFolha />
       <p className="doc-folha-titulo">{tituloFolha(tipo, d)}</p>
       <p className="doc-folha-forte">Paciente: {nome}{"   ·   "}CPF: {paciente ? fmtCPF(paciente.cpf) : "000.000.000-00"}</p>
       {d.menor && <p className="doc-folha-forte">Responsável legal: {d.respNome || "—"}{d.respParentesco ? ` (${d.respParentesco})` : ""}{"   ·   "}CPF: {d.respCpf || "—"}</p>}
@@ -378,6 +448,7 @@ function FolhaDocumento({ tipo, dados: d, paciente }) {
         <div><span className="traco" /><small>{d.menor ? "Responsável legal" : "Paciente ou responsável legal"}</small></div>
         <div><span className="traco" /><small>{PROFISSIONAL.nome} · {PROFISSIONAL.crefito}</small></div>
       </div>
+      <RodapeFolha />
     </div>
   );
 }
