@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ir, useApp } from "../../componentes/contexto";
 import { EscolherHorario, useEnviar } from "./EscolherHorario";
 import { PacienteShell } from "./PacienteShell";
-import { AVISO_SEM_DEVOLUCAO, PagamentoModal } from "./PagamentoModal";
+import { AvisoSemDevolucao, PagamentoModal } from "./PagamentoModal";
 import { POST } from "../../servicos/api";
 import { fmtQuando } from "../../utils/datas";
 
@@ -12,7 +12,7 @@ export function ExperimentalPage() {
   const [pagamento, setPagamento] = useState(null);
   // Escolhido o horário, vem o pagamento; o horário só é gravado junto com a forma de pagamento
   function confirmar(h) {
-    setPagamento({ nome: "Aula experimental de pilates", quando: fmtQuando(h.inicio), onConfirmar: (forma) => POST("/agendamentos", { horario_id: h.id, experimental: true, forma_pagamento: forma }) });
+    setPagamento({ experimental: true, nome: "Aula experimental de pilates", quando: fmtQuando(h.inicio), onConfirmar: (forma) => POST("/agendamentos", { horario_id: h.id, experimental: true, forma_pagamento: forma }) });
   }
   function fecharPagamento(r) {
     const p = pagamento;
@@ -29,8 +29,9 @@ export function ExperimentalPage() {
           <p>Conheça o pilates antes da avaliação. É uma aula por pessoa.</p>
         </div>
       </div>
+      <AvisoSemDevolucao experimental style={{ marginBottom: 20 }} />
       <EscolherHorario modalidade="PILATES" diasAFrente={30} onConfirmar={confirmar} textoBotao="Continuar para o pagamento"
-        resumo={[["Atendimento", "Aula experimental de pilates"]]} enviando={env.enviando} erro={env.erro} aviso={AVISO_SEM_DEVOLUCAO} />
+        resumo={[["Atendimento", "Aula experimental de pilates"]]} enviando={env.enviando} erro={env.erro} />
       <PagamentoModal pagamento={pagamento} onClose={fecharPagamento} />
     </PacienteShell>
   );

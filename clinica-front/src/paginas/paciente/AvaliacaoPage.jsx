@@ -5,7 +5,7 @@ import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { EscolherHorario, useEnviar } from "./EscolherHorario";
 import { PacienteShell } from "./PacienteShell";
-import { AVISO_SEM_DEVOLUCAO, PagamentoModal } from "./PagamentoModal";
+import { AvisoSemDevolucao, PagamentoModal } from "./PagamentoModal";
 import { regrasPaciente } from "./regras";
 import { GET, POST } from "../../servicos/api";
 import { fmtQuando } from "../../utils/datas";
@@ -34,7 +34,7 @@ export function AvaliacaoPage({ query }) {
   function confirmar(h) {
     const experimental = tipo === "EXPERIMENTAL";
     const corpo = experimental ? { horario_id: h.id, experimental: true } : { horario_id: h.id, avaliacao_para: "FISIOTERAPIA" };
-    setPagamento({ nome: TIPOS[tipo].nome, quando: fmtQuando(h.inicio), onConfirmar: (forma) => POST("/agendamentos", { ...corpo, forma_pagamento: forma }) });
+    setPagamento({ experimental, nome: TIPOS[tipo].nome, quando: fmtQuando(h.inicio), onConfirmar: (forma) => POST("/agendamentos", { ...corpo, forma_pagamento: forma }) });
   }
   function fecharPagamento(r) {
     const p = pagamento;
@@ -79,9 +79,10 @@ export function AvaliacaoPage({ query }) {
               </div>
             </Field>
           </div>
+          {tipo && <AvisoSemDevolucao experimental={tipo === "EXPERIMENTAL"} style={{ marginBottom: 20 }} />}
           {tipo && <EscolherHorario key={tipo} modalidade={tipo === "EXPERIMENTAL" ? "PILATES" : "AVALIACAO"} diasAFrente={tipo === "EXPERIMENTAL" ? 30 : 60}
             onConfirmar={confirmar} textoBotao="Continuar para o pagamento"
-            resumo={[["Atendimento", TIPOS[tipo].nome]]} enviando={env.enviando} erro={env.erro} aviso={AVISO_SEM_DEVOLUCAO} />}
+            resumo={[["Atendimento", TIPOS[tipo].nome]]} enviando={env.enviando} erro={env.erro} />}
         </>
       )}
       <PagamentoModal pagamento={pagamento} onClose={fecharPagamento} />

@@ -32,7 +32,7 @@ export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 1440 }) {
         <Button size="sm" variant="text" onClick={() => setModal("pagamento")}>Pagar</Button>
       )}
       {a.aguardando_pagamento && a.pagamento_escolhido === "NA_CLINICA" && <span className="muted" style={{ fontSize: 12 }}>Pague na recepção da clínica para confirmar o horário.</span>}
-      {modal === "pagamento" && <PagamentoModal pagamento={{ id: a.id, nome: a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para), quando: fmtQuando(a.inicio) }} onClose={fechar} />}
+      {modal === "pagamento" && <PagamentoModal pagamento={{ id: a.id, experimental: a.experimental, nome: a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para), quando: fmtQuando(a.inicio) }} onClose={fechar} />}
       {modal === "cancelar" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} />}
       {modal === "remarcar-pilates" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} remarcar />}
       {modal === "remarcar" && <RemarcarModal a={a} open onClose={fechar} antecedencia={antecedencia} />}

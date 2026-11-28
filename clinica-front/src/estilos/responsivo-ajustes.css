@@ -160,3 +160,13 @@
   :where(.alt-800) .cols-escolha .cal-grid{gap:1px;}
   :where(.alt-800) .cols-escolha .confirma-fixa .btn{min-height:0;padding-top:10px;padding-bottom:10px;}
 }
+/* Aviso de não devolução na tela de marcar (compacto em telas baixas e no celular) */
+.page-content:has(> .cols-escolha) > .aviso-sem-devolucao{padding:10px 14px;font-size:14px;}
+:where(.alt-800) .page-content:has(> .cols-escolha) > .aviso-sem-devolucao{padding:6px 10px;font-size:12px;margin-bottom:10px!important;}
+@media (max-width:900px){ .page-content:has(> .cols-escolha) > .aviso-sem-devolucao{padding:6px 10px;font-size:12px;margin-bottom:8px!important;} }
+@media (max-width:900px){
+  :where(.alt-800) .cols-escolha .cal-day{height:21px;font-size:12px;}
+  :where(.alt-800) .cols-escolha > .col-side-escolha > .card:first-child{min-height:44px;}
+  :where(.alt-800) .page-content:has(> .cols-escolha) .bloco-modalidade{margin-bottom:6px!important;}
+}
+@media (max-width:900px){ :where(.alt-800) .page-content:has(> .cols-escolha) .page-title{display:none;} }

@@ -4,8 +4,17 @@ import { Modal, ModalAcoes } from "../../componentes/Modal";
 import { Button, ErroBox } from "../../componentes/basicos";
 import { POST } from "../../servicos/api";
 
-/** Aviso mostrado ao marcar e ao cancelar a aula experimental ou a avaliação. */
-export const AVISO_SEM_DEVOLUCAO = "Aula experimental e avaliação não têm devolução: se forem canceladas, em qualquer momento, o valor pago não é devolvido.";
+/** Aviso mostrado ao marcar, pagar e cancelar: cita só o atendimento em questão. */
+export function avisoSemDevolucao(experimental) {
+  return experimental
+    ? "A aula experimental de pilates não tem devolução: se for cancelada, em qualquer momento, o valor pago não é devolvido."
+    : "A avaliação de fisioterapia não tem devolução: se for cancelada, em qualquer momento, o valor pago não é devolvido.";
+}
+
+/** Card levemente vermelho com o aviso de não devolução. */
+export function AvisoSemDevolucao({ experimental, style }) {
+  return <div className="aviso-vermelho aviso-sem-devolucao" style={style}><Icon.Alert /> <span>{avisoSemDevolucao(experimental)}</span></div>;
+}
 
 /** Primeiro atendimento pago antes: aula experimental de pilates e avaliação de fisioterapia. */
 export const ehPrimeiroAtendimento = (a) => !!a && (a.experimental || a.modalidade === "AVALIACAO");
@@ -66,7 +75,7 @@ export function PagamentoModal({ pagamento, onClose }) {
           </div>
         )}
 
-        <div className="aviso-vermelho"><Icon.Alert /> <span>{AVISO_SEM_DEVOLUCAO}</span></div>
+        <AvisoSemDevolucao experimental={pagamento?.experimental} />
         <ErroBox erro={erro} />
         <ModalAcoes>
           <Button type="button" variant="outline" onClick={() => fechar(null)}>Voltar</Button>
