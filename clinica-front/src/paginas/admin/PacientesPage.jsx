@@ -1,34 +1,45 @@
 import { useState, useEffect } from "react";
 import { Icon } from "../../componentes/Icon";
 import { Button, Carregando, Chip, ErroBox, SituacaoChip, Vazio } from "../../componentes/basicos";
+import { useApp } from "../../componentes/contexto";
 import { ir } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell } from "./AdminShell";
 import { NovoPacienteModal, SenhaGeradaModal } from "./modais/paciente";
-import { GET, qs } from "../../servicos/api";
+import { GET, POST, qs } from "../../servicos/api";
 import { SITUACAO } from "../../utils/constantes";
-import { chaveDia, fmtDataBR } from "../../utils/datas";
+import { chaveDia, fmtDataBR, fmtDiaCurto, fmtHora } from "../../utils/datas";
 import { fmtTel } from "../../utils/formatos";
 
 // ---------- Pacientes ----------
 export function AdminPacientesPage({ query }) {
   const [busca, setBusca] = useState("");
-  const [situacao, setSituacao] = useState(query.situacao || "");
+  // Filtro: situação do paciente ou um dos primeiros atendimentos marcados
+  // (AVAL_FISIO = aguardando avaliação de fisioterapia; EXPERIMENTAL = aguardando aula experimental)
+  const filtroInicial = query.filtro || (query.situacao === "AGUARDANDO_AVALIACAO" ? "AVAL_FISIO" : query.situacao) || "";
+  const [situacao, setSituacao] = useState(filtroInicial);
+  const primeiro = situacao === "AVAL_FISIO" || situacao === "EXPERIMENTAL";
   const [termo, setTermo] = useState("");
   useEffect(() => { const t = setTimeout(() => setTermo(busca.trim().replace(/[.\-]/g, (c) => (/^\d/.test(busca.trim()) ? "" : c))), 300); return () => clearTimeout(t); }, [busca]);
-  const lista = useCarregar(() => GET(`/pacientes${qs({ busca: termo, situacao })}`), [termo, situacao]);
+  const lista = useCarregar(() => (primeiro ? null : GET(`/pacientes${qs({ busca: termo, situacao })}`)), [termo, situacao]);
+  const primeiros = useCarregar(() => (primeiro ? GET(`/agendamentos/primeiros-atendimentos${qs({ tipo: situacao === "AVAL_FISIO" ? "AVALIACAO_FISIO" : "EXPERIMENTAL" })}`) : null), [situacao]);
+  const listaPrimeiros = (primeiros.dados || []).filter((a) => !termo || a.nome_completo.toLowerCase().includes(termo.toLowerCase()));
+  const total = primeiro ? (primeiros.dados ? listaPrimeiros.length : null) : lista.dados?.length;
   const [novo, setNovo] = useState(false);
   const [criado, setCriado] = useState(null);
   return (
     <AdminShell ativa="pacientes">
-      <div className="page-title"><div><h1>Pacientes</h1><p>{lista.dados ? `${lista.dados.length} paciente${lista.dados.length === 1 ? "" : "s"}` : " "}</p></div><div className="actions"><Button size="sm" onClick={() => setNovo(true)}>Novo paciente</Button></div></div>
+      <div className="page-title"><div><h1>Pacientes</h1><p>{total != null ? `${total} paciente${total === 1 ? "" : "s"}` : " "}</p></div><div className="actions"><Button size="sm" onClick={() => setNovo(true)}>Novo paciente</Button></div></div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div className="input-wrap" style={{ flex: 1, minWidth: 240, maxWidth: 420 }}><Icon.Search /><input style={{ border: "none", outline: "none", flex: 1, marginLeft: 8, fontSize: 14 }} placeholder="Buscar por nome ou CPF..." value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
         <select className="select-inline" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
           <option value="">Todas as situações</option>
-          {Object.entries(SITUACAO).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
+          <option value="AVAL_FISIO">Aguardando avaliação de fisioterapia</option>
+          <option value="EXPERIMENTAL">Aguardando aula experimental</option>
+          {Object.entries(SITUACAO).filter(([k]) => k !== "AGUARDANDO_AVALIACAO").map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
         </select>
       </div>
+      {primeiro ? <TabelaPrimeiros carregando={primeiros} lista={listaPrimeiros} experimental={situacao === "EXPERIMENTAL"} /> : (
       <div className="card table-wrap pacientes-card">
         <ErroBox erro={lista.erro} onTentar={lista.recarregar} />
         {lista.carregando && !lista.dados && <Carregando />}
@@ -50,10 +61,56 @@ export function AdminPacientesPage({ query }) {
           </table>
         )}
       </div>
+      )}
       {novo && <NovoPacienteModal onClose={(r, ok) => { setNovo(false); if (ok) { setCriado(r); lista.recarregar(); } }} />}
       <SenhaGeradaModal senha={criado} titulo="Paciente cadastrado" onClose={() => setCriado(null)}>
         {criado && <Button onClick={() => ir(`#/admin/pacientes/${criado.id}`)}>Abrir ficha</Button>}
       </SenhaGeradaModal>
     </AdminShell>
+  );
+}
+
+/** Pacientes com avaliação de fisioterapia ou aula experimental marcada, com o pagamento (pago / não pago). */
+function TabelaPrimeiros({ carregando, lista, experimental }) {
+  const { toast } = useApp();
+  const [mudando, setMudando] = useState(null);
+  const pago = (a) => !!(a.pagamento_confirmado_em || a.pago_em);
+  async function mudar(a, paraPago) {
+    setMudando(a.id);
+    try {
+      await POST(`/agendamentos/${a.id}/${paraPago ? "confirmar-pagamento" : "desfazer-pagamento"}`);
+      toast(paraPago ? `${a.nome_completo}: pago. O horário entra em Atendimentos.` : `${a.nome_completo}: não pago. O horário sai de Atendimentos até o pagamento.`);
+      carregando.recarregar();
+    } catch (x) { toast(x.message, true); } finally { setMudando(null); }
+  }
+  return (
+    <div className="card table-wrap pacientes-card">
+      <ErroBox erro={carregando.erro} onTentar={carregando.recarregar} />
+      {carregando.carregando && !carregando.dados && <Carregando />}
+      {carregando.dados && lista.length === 0 && <Vazio>{experimental ? "Nenhuma aula experimental marcada." : "Nenhuma avaliação de fisioterapia marcada."}</Vazio>}
+      {lista.length > 0 && (
+        <table className="table">
+          <thead><tr><th>Nome</th><th>{experimental ? "Aula experimental" : "Avaliação"}</th><th>Pagamento</th><th>Telefone</th><th></th></tr></thead>
+          <tbody>
+            {lista.map((a) => (
+              <tr key={a.id} className="clickable" onClick={() => ir(`#/admin/pacientes/${a.paciente_id}`)}>
+                <td data-label="Nome" style={{ fontWeight: 600 }}>{a.nome_completo}<div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{a.email}</div></td>
+                <td data-label={experimental ? "Aula experimental" : "Avaliação"}>{fmtDiaCurto(a.inicio)} às {fmtHora(a.inicio)}</td>
+                <td data-label="Pagamento">
+                  {pago(a) ? <Chip color="verde">Pago{a.pagamento_escolhido === "PIX" ? " (Pix)" : ""}</Chip> : <Chip color="amarelo">Não pago</Chip>}
+                  {!pago(a) && a.pagamento_escolhido === "NA_CLINICA" && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Vai pagar na clínica</div>}
+                </td>
+                <td data-label="Telefone">{fmtTel(a.telefone)}</td>
+                <td data-label="" onClick={(e) => e.stopPropagation()}>
+                  {pago(a)
+                    ? <Button size="sm" variant="outline" carregando={mudando === a.id} disabled={!a.pagamento_confirmado_em} onClick={() => mudar(a, false)}>Marcar como não pago</Button>
+                    : <Button size="sm" carregando={mudando === a.id} onClick={() => mudar(a, true)}>Marcar como pago</Button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

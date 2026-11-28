@@ -337,10 +337,45 @@ agendamentosRoutes.get('/', somente('ADMIN'), async (req, res) => {
        LEFT JOIN registros_atendimento r ON r.agendamento_id = a.id
       WHERE (h.inicio AT TIME ZONE $1)::date = COALESCE($2::date, (now() AT TIME ZONE $1)::date)
         AND ($3::status_agendamento IS NULL OR a.status = $3)
+        -- Aula experimental/avaliação só entra nos atendimentos depois de paga
+        AND NOT ((a.experimental OR h.modalidade = 'AVALIACAO') AND a.status = 'AGENDADO'
+                 AND a.pagamento_confirmado_em IS NULL AND a.pago_em IS NULL)
       ORDER BY h.inicio, p.nome_completo`,
     [config.timezone, filtros.data ?? null, filtros.status ?? null],
   );
   res.json(agendamentos);
+});
+
+/**
+ * Primeiros atendimentos marcados (ainda por acontecer): avaliação de
+ * fisioterapia (tipo=AVALIACAO_FISIO) ou aula experimental de pilates
+ * (tipo=EXPERIMENTAL), com o status do pagamento. Tela de pacientes e Painel.
+ */
+agendamentosRoutes.get('/primeiros-atendimentos', somente('ADMIN'), async (req, res) => {
+  const { tipo } = z.object({ tipo: z.enum(['AVALIACAO_FISIO', 'EXPERIMENTAL']) }).parse(req.query);
+  const lista = await query(
+    `SELECT ${camposAgendamento}, p.nome_completo, p.telefone, u.email
+       FROM agendamentos a
+       JOIN horarios h  ON h.id = a.horario_id
+       JOIN pacientes p ON p.id = a.paciente_id
+       JOIN usuarios u  ON u.id = p.usuario_id
+      WHERE a.status = 'AGENDADO' AND h.fim > now()
+        AND CASE WHEN $1 = 'EXPERIMENTAL' THEN a.experimental
+                 ELSE h.modalidade = 'AVALIACAO' AND a.avaliacao_para IN ('FISIOTERAPIA', 'AMBAS') END
+      ORDER BY h.inicio, p.nome_completo`,
+    [tipo],
+  );
+  res.json(lista);
+});
+
+/** Clínica volta o pagamento do primeiro atendimento para "não pago" (sai de Atendimentos). */
+agendamentosRoutes.post('/:id/desfazer-pagamento', somente('ADMIN'), async (req, res) => {
+  const id = String(req.params.id);
+  const agendamento = await transacao(async (c) => {
+    await c.query('SELECT fn_desfazer_pagamento($1)', [id]);
+    return buscarAgendamento(c, id);
+  });
+  res.json(agendamento);
 });
 
 /** Pedidos de cancelamento esperando decisão da cliente. */

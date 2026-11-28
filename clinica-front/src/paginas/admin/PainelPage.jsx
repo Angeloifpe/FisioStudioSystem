@@ -12,9 +12,10 @@ import { chaveDia, fmtDiaLongo, fmtHora, segundaDaSemana } from "../../utils/dat
 export function AdminPainelPage() {
   const hojeK = chaveDia(new Date());
   const dados = useCarregar(async () => {
-    const [atend, aguardando, recentes] = await Promise.all([
+    const [atend, avalFisio, experimentais, recentes] = await Promise.all([
       GET(`/agendamentos${qs({ data: hojeK })}`),
-      GET("/pacientes?situacao=AGUARDANDO_AVALIACAO"),
+      GET("/agendamentos/primeiros-atendimentos?tipo=AVALIACAO_FISIO"),
+      GET("/agendamentos/primeiros-atendimentos?tipo=EXPERIMENTAL"),
       GET("/agendamentos/cancelamentos-recentes?dias=7"),
     ]);
     // Só os pedidos feitos nesta semana, a partir de segunda (mesma divisão da tela Pedidos)
@@ -22,7 +23,9 @@ export function AdminPainelPage() {
     const daSemana = recentes.filter((c) => chaveDia(c.cancelamento_solicitado_em) >= segundaK);
     const remarcacoes = daSemana.filter((c) => c.remarcado && c.novo_inicio);
     const cancelados = daSemana.filter((c) => !(c.remarcado && c.novo_inicio));
-    return { atend, aguardando, cancelados, remarcacoes };
+    // Pacientes aguardando o primeiro atendimento e quantos ainda não pagaram
+    const resumo = (l) => ({ pacientes: new Set(l.map((a) => a.paciente_id)).size, naoPagos: l.filter((a) => a.aguardando_pagamento).length });
+    return { atend, aguardandoFisio: resumo(avalFisio), aguardandoExp: resumo(experimentais), cancelados, remarcacoes };
   }, []);
   const [novoHorario, setNovoHorario] = useState(false);
   const d = dados.dados;
@@ -52,7 +55,8 @@ export function AdminPainelPage() {
       {d && <>
         <div className="metrics-row" style={{ marginBottom: 24 }}>
           <Metrica cor="var(--primaria)" rotulo="Atendimentos hoje" valor={atendAtivos.length} extra={`${realizados} já realizado${realizados === 1 ? "" : "s"}`} href="#/admin/atendimentos" />
-          <Metrica cor="#c98a2f" rotulo="Aguardando avaliação" valor={d.aguardando.length} extra="pacientes" href="#/admin/pacientes?situacao=AGUARDANDO_AVALIACAO" />
+          <Metrica cor="#3f7fa8" rotulo="Aguardando avaliação de fisioterapia" valor={d.aguardandoFisio.pacientes} extra={d.aguardandoFisio.naoPagos ? `${d.aguardandoFisio.naoPagos} não pago${d.aguardandoFisio.naoPagos === 1 ? "" : "s"}` : "todos pagos"} href="#/admin/pacientes?filtro=AVAL_FISIO" />
+          <Metrica cor="#c98a2f" rotulo="Aguardando aula experimental" valor={d.aguardandoExp.pacientes} extra={d.aguardandoExp.naoPagos ? `${d.aguardandoExp.naoPagos} não pago${d.aguardandoExp.naoPagos === 1 ? "" : "s"}` : "todos pagos"} href="#/admin/pacientes?filtro=EXPERIMENTAL" />
           <Metrica cor="#c98a2f" rotulo="Cancelamentos desta semana" valor={d.cancelados.length} extra={`${d.cancelados.filter((c) => c.cancelado_fora_do_prazo).length} fora do prazo`} href="#/admin/pedidos" />
           <Metrica cor="#6b3a5c" rotulo="Remarcações desta semana" valor={remarcados} extra={remarcados === 1 ? "remarcada" : "remarcadas"} href="#/admin/pedidos" />
         </div>

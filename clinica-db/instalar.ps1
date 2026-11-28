@@ -341,6 +341,15 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 030 já aplicada.'
   }
+
+  $tem031 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_desfazer_pagamento'"
+  if ($tem031 -ne '1') {
+    Write-Host 'Aplicando atualização 031_desfazer_pagamento_confirmado.sql (voltar pagamento para não pago)...'
+    Executar 'atualização 031' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '031_desfazer_pagamento_confirmado.sql') }
+  }
+  else {
+    Write-Host 'Atualização 031 já aplicada.'
+  }
 }
 
 # 3. Cria o banco
