@@ -7,7 +7,7 @@ import { AdminShell, QueixaResumo } from "./AdminShell";
 import { AgendarPeloAdminModal } from "./modais/agendamento";
 import { RegistroModal } from "./modais/atendimento";
 import { EditarPacienteModal, FixarTurmaAdminModal, LiberarAvaliacaoModal, SituacaoModal } from "./modais/paciente";
-import { DEL, GET } from "../../servicos/api";
+import { DEL, GET, POST } from "../../servicos/api";
 import { LIMITE_PILATES_SEMANA, PARA, nomeAvaliacao } from "../../utils/constantes";
 import { DIA_SEMANA_API, chaveDia, fmtDataBR, fmtDiaCurto, fmtHora } from "../../utils/datas";
 import { fmtCPF, fmtTel } from "../../utils/formatos";
@@ -26,6 +26,11 @@ export function AdminPacienteDetalhePage({ id }) {
   const [ordem, setOrdem] = useState("recentes");
   const [dataFiltro, setDataFiltro] = useState("");
   const fechar = (r, ok) => { setModal(null); if (ok) det.recarregar(); };
+  // Clínica recebeu o pagamento da aula experimental/avaliação: passa a "Agendado"
+  async function registrarPagamento(a) {
+    try { await POST(`/agendamentos/${a.id}/confirmar-pagamento`); toast("Pagamento registrado: horário agendado."); det.recarregar(); }
+    catch (x) { toast(x.message, true); }
+  }
   const d = det.dados;
   const p = d?.p;
   // Consultas realizadas = presença registrada (os próximos horários ficam no Pilates fixo)
@@ -143,8 +148,8 @@ export function AdminPacienteDetalhePage({ id }) {
                 {p.queixa && <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>Atualizado em {fmtDiaCurto(p.queixa.atualizado_em)}.</p>}
               </div>
             )}
-            {aba === "experimental" && <ListaPrimeiroAtendimento lista={experimentais} avaliacaoDe={avaliacaoDe} vazio="Nenhuma aula experimental de pilates." />}
-            {aba === "avalfisio" && <ListaPrimeiroAtendimento lista={avaliacoesFisio} avaliacaoDe={avaliacaoDe} vazio="Nenhuma avaliação de fisioterapia." />}
+            {aba === "experimental" && <ListaPrimeiroAtendimento lista={experimentais} avaliacaoDe={avaliacaoDe} vazio="Nenhuma aula experimental de pilates." onPagar={registrarPagamento} />}
+            {aba === "avalfisio" && <ListaPrimeiroAtendimento lista={avaliacoesFisio} avaliacaoDe={avaliacaoDe} vazio="Nenhuma avaliação de fisioterapia." onPagar={registrarPagamento} />}
             {aba === "situacao" && <SituacaoPaciente p={p} />}
           </div>
           <div className="col-side ficha-lateral" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -196,6 +201,7 @@ export function AdminPacienteDetalhePage({ id }) {
                   <ChipPrimeiro a={avalFisioMarcada || avalFisioPendente} av={avaliacaoDe.get((avalFisioMarcada || avalFisioPendente).id)} />
                   <PagamentoChip a={avalFisioMarcada || avalFisioPendente} />
                 </div>
+                {(avalFisioMarcada || avalFisioPendente).aguardando_pagamento && <Button size="sm" style={{ marginTop: 8 }} onClick={() => registrarPagamento(avalFisioMarcada || avalFisioPendente)}>Registrar pagamento</Button>}
                 <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>Depois da avaliação, matricule o paciente na fisioterapia para marcar as sessões.</p>
               </div>
             ) : null}
@@ -315,6 +321,7 @@ export function ListaRegistros({ registros, onEditar }) {
 // Situação do primeiro atendimento (aula experimental ou avaliação); "Não realizada" fica sinalizada
 function situacaoPrimeiro(a, av) {
   if (a.status === "CANCELADO") return ["Cancelada", "cinza"];
+  if (a.aguardando_pagamento && new Date(a.fim) > new Date()) return ["Aguardando pagamento", "amarelo"];
   if (a.status === "FALTA") return ["Faltou", "vermelho"];
   if (av || a.status === "REALIZADO") return ["Realizada", "verde"];
   if (new Date(a.fim) > new Date()) return ["Agendada", "azul"];
@@ -326,7 +333,7 @@ function ChipPrimeiro({ a, av }) {
   return <Chip color={cor}>{t}</Chip>;
 }
 
-function ListaPrimeiroAtendimento({ lista, avaliacaoDe, vazio }) {
+function ListaPrimeiroAtendimento({ lista, avaliacaoDe, vazio, onPagar }) {
   const ordenada = [...lista].sort((x, y) => new Date(y.inicio) - new Date(x.inicio));
   return (
     <div className="card">
@@ -340,6 +347,7 @@ function ListaPrimeiroAtendimento({ lista, avaliacaoDe, vazio }) {
               <div className="ag-tags"><span style={{ fontWeight: 600 }}>{a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para)}</span><ChipPrimeiro a={a} av={av} /><PagamentoChip a={a} /></div>
               {av?.observacoes && <p style={{ fontSize: 14, marginTop: 6 }}>{av.observacoes}</p>}
             </div>
+            {a.aguardando_pagamento && <Button size="sm" onClick={() => onPagar(a)}>Registrar pagamento</Button>}
           </div>
         );
       })}

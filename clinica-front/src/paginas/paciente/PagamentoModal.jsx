@@ -11,6 +11,11 @@ export const AVISO_SEM_DEVOLUCAO = "Aula experimental e avaliação não têm de
 export const ehPrimeiroAtendimento = (a) => !!a && (a.experimental || a.modalidade === "AVALIACAO");
 
 // ---------- Pagamento (simulação): na clínica (dinheiro/cartão) ou Pix com chave e QR code fictícios ----------
+/**
+ * pagamento: { id?, nome, quando, onConfirmar?(forma) }. Sem onConfirmar, grava a forma no agendamento
+ * já existente (pagamento.id). Com onConfirmar, quem chama grava o agendamento junto com a forma.
+ * forma: "PIX" (já fica pago) ou "NA_CLINICA" (fica "Aguardando pagamento" até a clínica registrar).
+ */
 export function PagamentoModal({ pagamento, onClose }) {
   const [forma, setForma] = useState(null); // CLINICA | PIX
   const [enviando, setEnviando] = useState(false);
@@ -19,13 +24,15 @@ export function PagamentoModal({ pagamento, onClose }) {
   const aberto = !!pagamento;
   const chave = useMemo(() => (pagamento ? chavePixSimulada(pagamento.id || pagamento.quando) : ""), [pagamento]);
 
-  function fechar(gravou) { setForma(null); setCopiado(false); setErro(null); onClose(gravou); }
-  // Grava a escolha no agendamento (a clínica vê); não confirma o pagamento
+  function fechar(resultado) { setForma(null); setCopiado(false); setErro(null); onClose(resultado || null); }
   async function concluir() {
     setEnviando(true); setErro(null);
+    const formaApi = forma === "PIX" ? "PIX" : "NA_CLINICA";
     try {
-      await POST(`/agendamentos/${pagamento.id}/forma-pagamento`, { forma: forma === "PIX" ? "PIX" : "NA_CLINICA" });
-      fechar(true);
+      const r = pagamento.onConfirmar
+        ? await pagamento.onConfirmar(formaApi)
+        : await POST(`/agendamentos/${pagamento.id}/forma-pagamento`, { forma: formaApi });
+      fechar({ forma: formaApi, agendamento: r });
     } catch (x) { setErro(x); } finally { setEnviando(false); }
   }
   async function copiar() {
@@ -33,10 +40,10 @@ export function PagamentoModal({ pagamento, onClose }) {
   }
 
   return (
-    <Modal open={aberto} onClose={() => fechar(false)} title="Forma de pagamento" subtitle={pagamento ? `${pagamento.nome} · ${pagamento.quando}` : ""}>
+    <Modal open={aberto} onClose={() => fechar(false)} title="Pagamento" subtitle={pagamento ? `${pagamento.nome} · ${pagamento.quando}` : ""}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div className="pagamento-opcoes">
-          {[["CLINICA", "Dinheiro ou cartão", "Pague na recepção da clínica, no dia do atendimento."], ["PIX", "Pix", "Pague agora com o QR code ou a chave copia e cola."]].map(([k, t, d]) => (
+          {[["PIX", "Pix", "Pague agora com o QR code ou a chave copia e cola. O horário fica agendado na hora."], ["CLINICA", "Dinheiro ou cartão", "Pague na recepção da clínica. Até lá, o horário fica aguardando pagamento."]].map(([k, t, d]) => (
             <label key={k} className={`radio-card ${forma === k ? "selected" : ""}`}>
               <input type="radio" style={{ display: "none" }} checked={forma === k} onChange={() => setForma(k)} />
               <span className="radio-dot">{forma === k && <span className="inner" />}</span>
@@ -45,7 +52,7 @@ export function PagamentoModal({ pagamento, onClose }) {
           ))}
         </div>
 
-        {forma === "CLINICA" && <div className="ok-box">Combinado: o pagamento será feito na clínica, em dinheiro ou cartão, no dia do atendimento.</div>}
+        {forma === "CLINICA" && <div className="aviso-box"><span>O horário fica reservado com o status <strong>Aguardando pagamento</strong>. Vá até a clínica e pague em dinheiro ou cartão; quando a clínica registrar o pagamento, ele passa a <strong>Agendado</strong>.</span></div>}
 
         {forma === "PIX" && (
           <div className="pix-box">
@@ -62,7 +69,8 @@ export function PagamentoModal({ pagamento, onClose }) {
         <div className="aviso-vermelho"><Icon.Alert /> <span>{AVISO_SEM_DEVOLUCAO}</span></div>
         <ErroBox erro={erro} />
         <ModalAcoes>
-          <Button type="button" disabled={!forma} carregando={enviando} onClick={concluir}>{forma === "PIX" ? "Já paguei" : "Concluir"}</Button>
+          <Button type="button" variant="outline" onClick={() => fechar(null)}>Voltar</Button>
+          <Button type="button" disabled={!forma} carregando={enviando} onClick={concluir}>{forma === "PIX" ? "Já paguei" : forma === "CLINICA" ? "Reservar e pagar na clínica" : "Escolha a forma"}</Button>
         </ModalAcoes>
       </div>
     </Modal>

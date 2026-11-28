@@ -176,7 +176,7 @@ export function PacienteInicioPage({ query }) {
               <h3 style={{ fontSize: 22 }}>Aula experimental de pilates</h3>
               {expMarcadas.map((a) => (
                 <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small></div>
+                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small>{a.aguardando_pagamento ? <div style={{ marginTop: 6 }}><Chip color="amarelo">Aguardando pagamento</Chip></div> : <div style={{ marginTop: 6 }}><Chip color="verde">Agendado</Chip></div>}</div>
                   <AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={antecedencia} />
                 </div>
               ))}
@@ -187,7 +187,7 @@ export function PacienteInicioPage({ query }) {
               <h3 style={{ fontSize: 22 }}>Avaliação de fisioterapia</h3>
               {avalFisio.map((a) => (
                 <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small></div>
+                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small>{a.aguardando_pagamento ? <div style={{ marginTop: 6 }}><Chip color="amarelo">Aguardando pagamento</Chip></div> : <div style={{ marginTop: 6 }}><Chip color="verde">Agendado</Chip></div>}</div>
                   <AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={antecedencia} />
                 </div>
               ))}

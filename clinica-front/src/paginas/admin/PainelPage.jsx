@@ -68,7 +68,7 @@ export function AdminPainelPage() {
                     <div key={a.id} className="hora-linha">
                       <a className="hora-nome" href={`#/admin/pacientes/${a.paciente_id}`}>{a.nome_completo}</a>
                       <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}<PagamentoChip a={a} /></span>
-                      <span className="hora-status"><StatusChip status={a.status} /><ChipPrazo a={a} /></span>
+                      <span className="hora-status"><StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} /><ChipPrazo a={a} /></span>
                     </div>
                   ))}
                 </div>

@@ -15,6 +15,9 @@ const camposAgendamento = `
   a.status, a.experimental, a.avaliacao_para, a.reposicao_de, a.reposicao_liberada, a.remarcado_de, a.fixo_id,
   a.presenca_confirmada_em, a.cancelamento_solicitado_em, a.motivo_cancelamento, a.cancelado_fora_do_prazo,
   a.presenca_registrada_em, a.pago_em, a.forma_pagamento, a.pagamento_escolhido, a.pagamento_escolhido_em,
+  a.pagamento_confirmado_em,
+  ((a.experimental OR h.modalidade = 'AVALIACAO') AND a.status = 'AGENDADO'
+    AND a.pagamento_confirmado_em IS NULL AND a.pago_em IS NULL) AS aguardando_pagamento,
   (a.experimental AND a.pago_em IS NOT NULL AND a.status = 'FALTA') AS conta_como_dada, a.criado_em,
   (SELECT ho.inicio FROM agendamentos ao JOIN horarios ho ON ho.id = ao.horario_id
     WHERE ao.id = a.reposicao_de) AS reposicao_de_inicio`;
@@ -36,6 +39,7 @@ const avaliacoesPara = ['PILATES', 'FISIOTERAPIA', 'AMBAS'] as const;
 const novoAgendamento = z.object({
   horario_id: z.string().uuid(),
   experimental: z.boolean().default(false),
+  forma_pagamento: z.enum(['NA_CLINICA', 'PIX']).optional(),
   reposicao_de: z.string().uuid().optional(),
   /** Atendimento que o paciente acabou de cancelar e está remarcando (liga os dois para a cliente). */
   remarcado_de: z.string().uuid().optional(),
@@ -176,6 +180,8 @@ agendamentosRoutes.post('/', somente('PACIENTE'), async (req, res) => {
 
   const agendamento = await transacao(async (c) => {
     const id = await criarAgendamento(c, pacienteId, dados);
+    // Aula experimental e avaliação: a forma de pagamento vem junto (Pix já confirma)
+    if (dados.forma_pagamento) await c.query('SELECT fn_escolher_pagamento($1, $2, $3)', [id, pacienteId, dados.forma_pagamento]);
     const tipo = dados.experimental ? 'AULA_EXPERIMENTAL_MARCADA'
       : dados.reposicao_de ? 'REPOSICAO_MARCADA'
       : 'AGENDAMENTO_CRIADO';
@@ -569,6 +575,16 @@ agendamentosRoutes.post('/:id/forma-pagamento', async (req, res) => {
   const id = String(req.params.id);
   const agendamento = await transacao(async (c) => {
     await c.query('SELECT fn_escolher_pagamento($1, $2, $3)', [id, u.pacienteId, forma]);
+    return buscarAgendamento(c, id);
+  });
+  res.json(agendamento);
+});
+
+/** Clínica registra que recebeu o pagamento da aula experimental ou avaliação: passa a "Agendado". */
+agendamentosRoutes.post('/:id/confirmar-pagamento', somente('ADMIN'), async (req, res) => {
+  const id = String(req.params.id);
+  const agendamento = await transacao(async (c) => {
+    await c.query('SELECT fn_confirmar_pagamento($1, $2)', [id, usuarioDe(req).id]);
     return buscarAgendamento(c, id);
   });
   res.json(agendamento);

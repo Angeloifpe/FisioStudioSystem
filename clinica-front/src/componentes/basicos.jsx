@@ -11,7 +11,10 @@ export function Chip({ color = "lilas", dot, children, title }) {
   return <span className={`chip chip-${color}`} title={title}>{dot && <span className="chip-dot" />}{children}</span>;
 }
 
-export function StatusChip({ status }) { const [t, c] = STATUS[status] || [status, "cinza"]; return <Chip color={c}>{t}</Chip>; }
+export function StatusChip({ status, aguardandoPagamento }) {
+  if (aguardandoPagamento && status === "AGENDADO") return <Chip color="amarelo">Aguardando pagamento</Chip>;
+  const [t, c] = STATUS[status] || [status, "cinza"]; return <Chip color={c}>{t}</Chip>;
+}
 
 export function ModChip({ mod, experimental }) {
   return <Chip color={MOD_COR[mod] || "cinza"}>{experimental ? "Aula experimental" : MOD[mod] || mod}</Chip>;
@@ -72,8 +75,7 @@ export function InfoBadge({ children }) {
 /** Forma de pagamento escolhida pelo paciente (aula experimental e avaliação de fisioterapia). */
 export function PagamentoChip({ a }) {
   if (!(a.experimental || a.modalidade === "AVALIACAO") || a.status === "CANCELADO") return null;
-  if (a.pago_em) return <Chip color="verde">Pago</Chip>;
-  if (a.pagamento_escolhido === "PIX") return <Chip color="verde">Pix</Chip>;
-  if (a.pagamento_escolhido === "NA_CLINICA") return <Chip color="azul">Paga na clínica</Chip>;
-  return <Chip color="cinza">Pagamento não escolhido</Chip>;
+  if (a.pago_em || a.pagamento_confirmado_em) return <Chip color="verde">{a.pagamento_escolhido === "PIX" ? "Pago (Pix)" : "Pago"}</Chip>;
+  if (a.status !== "AGENDADO") return null;
+  return <Chip color="amarelo">Aguardando pagamento</Chip>;
 }

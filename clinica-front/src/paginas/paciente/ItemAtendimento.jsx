@@ -28,9 +28,10 @@ export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 1440 }) {
         <Button size="sm" variant="text" onClick={() => setModal("cancelar")}>Cancelar {nome}</Button>
       )}
       {pago && a.status === "AGENDADO" && <span className="muted" style={{ fontSize: 12 }}>Aula paga: não pode ser desmarcada</span>}
-      {ehPrimeiroAtendimento(a) && a.status === "AGENDADO" && futuro && !pago && (
-        <Button size="sm" variant="text" onClick={() => setModal("pagamento")}>{a.pagamento_escolhido ? `Pagamento: ${PAGAMENTO_ESCOLHIDO[a.pagamento_escolhido]}` : "Escolher pagamento"}</Button>
+      {a.aguardando_pagamento && futuro && !a.pagamento_escolhido && (
+        <Button size="sm" variant="text" onClick={() => setModal("pagamento")}>Pagar</Button>
       )}
+      {a.aguardando_pagamento && a.pagamento_escolhido === "NA_CLINICA" && <span className="muted" style={{ fontSize: 12 }}>Pague na recepção da clínica para confirmar o horário.</span>}
       {modal === "pagamento" && <PagamentoModal pagamento={{ id: a.id, nome: a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para), quando: fmtQuando(a.inicio) }} onClose={fechar} />}
       {modal === "cancelar" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} />}
       {modal === "remarcar-pilates" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} remarcar />}
@@ -48,7 +49,7 @@ export function ItemAtendimento({ a, acoes }) {
           {a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
           {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
           {a.fixo_id && <Chip color="roxo">Turma fixa</Chip>}
-          <StatusChip status={a.status} />
+          <StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} />
           {a.presenca_confirmada_em && a.status === "AGENDADO" && <Chip color="verde">Presença confirmada</Chip>}
           {a.conta_como_dada && <Chip color="vermelho">Conta como dada</Chip>}
           {a.status === "CANCELADO" && a.cancelado_fora_do_prazo === true && <Chip color="vermelho">Cancelado fora do prazo · cobrado</Chip>}

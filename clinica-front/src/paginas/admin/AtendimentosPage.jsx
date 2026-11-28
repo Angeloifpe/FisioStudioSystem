@@ -31,6 +31,10 @@ export function AdminAtendimentosPage({ query }) {
     g.itens.push(a);
   }
 
+  async function pagar(a) {
+    try { await POST(`/agendamentos/${a.id}/confirmar-pagamento`); toast(`Pagamento de ${primeiroNome(a.nome_completo)} registrado: horário agendado.`); lista.recarregar(); }
+    catch (x) { toast(x.message, true); }
+  }
   async function presenca(a, compareceu) {
     try { await POST(`/agendamentos/${a.id}/presenca`, { compareceu }); toast(compareceu ? `${primeiroNome(a.nome_completo)} compareceu: consulta realizada registrada.` : `Falta de ${primeiroNome(a.nome_completo)} registrada.`); lista.recarregar(); }
     catch (x) { toast(x.message, true); }
@@ -59,7 +63,7 @@ export function AdminAtendimentosPage({ query }) {
               <div key={g.hora} className="hora-grupo atend-grupo">
                 <div className="hora-rotulo">{g.hora}<span className="muted">até {g.ate}</span></div>
                 <div className="hora-pacientes">
-                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} setModal={setModal} presenca={presenca} />)}
+                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} setModal={setModal} presenca={presenca} pagar={pagar} />)}
                 </div>
               </div>
             ))}
@@ -80,7 +84,7 @@ export function AdminAtendimentosPage({ query }) {
  * Uma linha da tabela. Situação: só "Compareceu" ou "Faltou" (o que a clínica
  * marcou) ou "—". Ações: Compareceu, Faltou e Registrar evolução.
  */
-function LinhaAtendimento({ a, setModal, presenca }) {
+function LinhaAtendimento({ a, setModal, presenca, pagar }) {
   const cancelado = a.status === "CANCELADO" || a.status === "CANCELAMENTO_SOLICITADO";
   const situacao = a.status === "REALIZADO" ? <Chip color="verde">Compareceu</Chip> : a.status === "FALTA" ? <Chip color="vermelho">Faltou</Chip> : <span className="muted">—</span>;
   return (
@@ -96,6 +100,7 @@ function LinhaAtendimento({ a, setModal, presenca }) {
       </div>
       <div className="hora-status">{situacao}</div>
       <div className="ag-acoes atend-acoes">
+        {a.aguardando_pagamento && <Button size="sm" onClick={() => pagar(a)}>Registrar pagamento</Button>}
         {!cancelado && <>
           <Button size="sm" variant={a.status === "REALIZADO" ? "primary" : "outline"} aria-pressed={a.status === "REALIZADO"}
             onClick={() => a.status !== "REALIZADO" && presenca(a, true)}>Compareceu</Button>

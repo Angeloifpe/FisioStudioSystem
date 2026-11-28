@@ -229,7 +229,9 @@ pacientesRoutes.get('/:id/historico', async (req, res) => {
 
   const [agendamentos, registros] = await Promise.all([
     query(
-      `SELECT a.id, h.modalidade, h.inicio, h.fim, a.status, a.experimental, a.avaliacao_para, a.pagamento_escolhido,
+      `SELECT a.id, h.modalidade, h.inicio, h.fim, a.status, a.experimental, a.avaliacao_para, a.pagamento_escolhido, a.pagamento_confirmado_em,
+              ((a.experimental OR h.modalidade = 'AVALIACAO') AND a.status = 'AGENDADO'
+                AND a.pagamento_confirmado_em IS NULL AND a.pago_em IS NULL) AS aguardando_pagamento,
               a.reposicao_de, a.reposicao_liberada, a.motivo_cancelamento
          FROM agendamentos a JOIN horarios h ON h.id = a.horario_id
         WHERE a.paciente_id = $1

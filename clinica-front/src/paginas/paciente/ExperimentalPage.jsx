@@ -10,14 +10,16 @@ export function ExperimentalPage() {
   const { recarregarMe, toast } = useApp();
   const env = useEnviar();
   const [pagamento, setPagamento] = useState(null);
-  async function confirmar(h) {
-    const ok = await env.enviar(() => POST("/agendamentos", { horario_id: h.id, experimental: true }));
-    if (ok) setPagamento({ id: ok.id, nome: "Aula experimental de pilates", quando: fmtQuando(h.inicio) });
+  // Escolhido o horário, vem o pagamento; o horário só é gravado junto com a forma de pagamento
+  function confirmar(h) {
+    setPagamento({ nome: "Aula experimental de pilates", quando: fmtQuando(h.inicio), onConfirmar: (forma) => POST("/agendamentos", { horario_id: h.id, experimental: true, forma_pagamento: forma }) });
   }
-  function fecharPagamento(gravou) {
-    toast(`Aula experimental marcada para ${pagamento.quando}.`);
-    if (!gravou) toast("Você pode escolher a forma de pagamento depois, no atendimento marcado.");
-    setPagamento(null); recarregarMe(); ir("#/paciente");
+  function fecharPagamento(r) {
+    const p = pagamento;
+    setPagamento(null);
+    if (!r) return;
+    toast(r.forma === "PIX" ? `Aula experimental agendada para ${p.quando}.` : `Aula experimental reservada para ${p.quando}: aguardando pagamento na clínica.`);
+    recarregarMe(); ir("#/paciente");
   }
   return (
     <PacienteShell ativa="inicio">
@@ -27,7 +29,7 @@ export function ExperimentalPage() {
           <p>Conheça o pilates antes da avaliação. É uma aula por pessoa.</p>
         </div>
       </div>
-      <EscolherHorario modalidade="PILATES" diasAFrente={30} onConfirmar={confirmar} textoBotao="Marcar aula experimental"
+      <EscolherHorario modalidade="PILATES" diasAFrente={30} onConfirmar={confirmar} textoBotao="Continuar para o pagamento"
         resumo={[["Atendimento", "Aula experimental de pilates"]]} enviando={env.enviando} erro={env.erro} aviso={AVISO_SEM_DEVOLUCAO} />
       <PagamentoModal pagamento={pagamento} onClose={fecharPagamento} />
     </PacienteShell>

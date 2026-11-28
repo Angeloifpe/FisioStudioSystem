@@ -30,16 +30,18 @@ export function AvaliacaoPage({ query }) {
   // Antes do primeiro atendimento, o paciente conta sobre a queixa
   if (me && me.queixa_registrada === false) return <Redirecionar para={`#/paciente/queixa?proximo=avaliacao${query.para ? `&para=${query.para}` : ""}`} />;
 
-  async function confirmar(h) {
+  // Escolhido o horário, vem o pagamento; o horário só é gravado junto com a forma de pagamento
+  function confirmar(h) {
     const experimental = tipo === "EXPERIMENTAL";
-    const ok = await env.enviar(() => POST("/agendamentos", experimental ? { horario_id: h.id, experimental: true } : { horario_id: h.id, avaliacao_para: "FISIOTERAPIA" }));
-    // Depois de marcar, o paciente escolhe a forma de pagamento
-    if (ok) setPagamento({ id: ok.id, nome: TIPOS[tipo].nome, quando: fmtQuando(h.inicio) });
+    const corpo = experimental ? { horario_id: h.id, experimental: true } : { horario_id: h.id, avaliacao_para: "FISIOTERAPIA" };
+    setPagamento({ nome: TIPOS[tipo].nome, quando: fmtQuando(h.inicio), onConfirmar: (forma) => POST("/agendamentos", { ...corpo, forma_pagamento: forma }) });
   }
-  function fecharPagamento(gravou) {
-    toast(`${pagamento.nome} marcada para ${pagamento.quando}.`);
-    if (!gravou) toast("Você pode escolher a forma de pagamento depois, no atendimento marcado.");
-    setPagamento(null); recarregarMe(); ir("#/paciente");
+  function fecharPagamento(r) {
+    const p = pagamento;
+    setPagamento(null);
+    if (!r) return; // voltou sem pagar: nada foi marcado
+    toast(r.forma === "PIX" ? `${p.nome} agendada para ${p.quando}.` : `${p.nome} reservada para ${p.quando}: aguardando pagamento na clínica.`);
+    recarregarMe(); ir("#/paciente");
   }
   const motivo = (t) => (t === "EXPERIMENTAL" ? (me?.liberado_pilates ? "Você já está matriculado(a)" : "Já marcada ou já feita") : r.liberado("FISIOTERAPIA") ? "Você já está matriculado(a)" : "Já marcada");
 
@@ -78,7 +80,7 @@ export function AvaliacaoPage({ query }) {
             </Field>
           </div>
           {tipo && <EscolherHorario key={tipo} modalidade={tipo === "EXPERIMENTAL" ? "PILATES" : "AVALIACAO"} diasAFrente={tipo === "EXPERIMENTAL" ? 30 : 60}
-            onConfirmar={confirmar} textoBotao={tipo === "EXPERIMENTAL" ? "Marcar aula experimental" : "Confirmar avaliação"}
+            onConfirmar={confirmar} textoBotao="Continuar para o pagamento"
             resumo={[["Atendimento", TIPOS[tipo].nome]]} enviando={env.enviando} erro={env.erro} aviso={AVISO_SEM_DEVOLUCAO} />}
         </>
       )}
