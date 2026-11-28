@@ -4,6 +4,7 @@ import { Modal, ModalAcoes } from "../../componentes/Modal";
 import { Button, ErroBox, Field } from "../../componentes/basicos";
 import { useApp } from "../../componentes/contexto";
 import { useEnviar } from "./EscolherHorario";
+import { AVISO_SEM_DEVOLUCAO, ehPrimeiroAtendimento } from "./PagamentoModal";
 import { cap, descAtendimento, nomeAtendimento, prazoCurto, textoPrazo } from "./regras";
 import { SeletorRemarcacao, corpoRemarcar, marcarNovoDepoisDeCancelar } from "./remarcacao";
 import { POST } from "../../servicos/api";
@@ -43,7 +44,8 @@ export function CancelarModal({ a, open, onClose, antecedencia, remarcar = false
     <Modal open={open} onClose={() => fechar(etapa === "cancelado")} title={titulo} subtitle={descAtendimento(a)} wide>
       {etapa === "confirmar" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {noPrazo
+          {ehPrimeiroAtendimento(a) && <div className="aviso-vermelho"><Icon.Alert /> <span><strong>{AVISO_SEM_DEVOLUCAO}</strong></span></div>}
+          {ehPrimeiroAtendimento(a) ? null : noPrazo
             ? <div className="ok-box">Você está avisando com mais de {textoPrazo(antecedencia)} de antecedência: {remarcar ? "a aula é cancelada e você escolhe outro horário, " : ""}sem cobrança.{pilatesRegular ? " A vaga fica livre e você ganha uma remarcação." : ""}</div>
             : <div className="aviso-vermelho"><Icon.Alert /> <span><strong>{cap(nome)} cancelada fora do prazo de {prazoCurto(antecedencia)}: o valor da {nome} será cobrado.</strong>{pilatesRegular ? " No pilates, a aula conta como dada e não gera remarcação." : " Se preferir, escolha abaixo um novo horário (a cobrança da consulta cancelada continua)."}</span></div>}
           <Field label="Motivo" optional="opcional">

@@ -7,7 +7,7 @@ import { GET, qs } from "../../servicos/api";
 import { addDias, chaveDia, deChave, fmtDiaCurto, fmtDiaLongo, fmtHora, isoLocal } from "../../utils/datas";
 
 // ---------- Escolher um horário aberto (avaliação, experimental, remarcação de pilates) ----------
-export function EscolherHorario({ modalidade, diasAFrente = 60, onConfirmar, textoBotao, resumo, enviando, erro }) {
+export function EscolherHorario({ modalidade, diasAFrente = 60, onConfirmar, textoBotao, resumo, enviando, erro, aviso }) {
   const horarios = useCarregar(() => GET(`/horarios${qs({ modalidade, ate: isoLocal(addDias(new Date(), diasAFrente)) })}`), [modalidade]);
   const [dia, setDia] = useState(null);
   const [sel, setSel] = useState(null);
@@ -29,6 +29,7 @@ export function EscolherHorario({ modalidade, diasAFrente = 60, onConfirmar, tex
           <p className="confirma-linha">{[resumo[0] && resumo[0][1], escolhido ? fmtDiaCurto(escolhido.inicio) : null, escolhido ? `${fmtHora(escolhido.inicio)} às ${fmtHora(escolhido.fim)}` : null].filter(Boolean).join(" · ") || "Escolha um dia e um horário"}</p>
           <Resumo linhas={[...resumo, ["Data", escolhido ? fmtDiaCurto(escolhido.inicio) : null], ["Horário", escolhido ? `${fmtHora(escolhido.inicio)} às ${fmtHora(escolhido.fim)}` : null]]} />
           <ErroBox erro={erro} />
+          {aviso && <p className="confirma-aviso">{aviso}</p>}
           <Button size="lg" disabled={!escolhido} carregando={enviando} onClick={() => onConfirmar(escolhido)}>{textoBotao}</Button>
           <button className="btn-text" style={{ alignSelf: "center" }} onClick={() => ir("#/paciente")}>Agora não · Voltar ao início</button>
         </div>

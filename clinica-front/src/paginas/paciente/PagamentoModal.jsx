@@ -1,0 +1,109 @@
+import { useState, useMemo } from "react";
+import { Icon } from "../../componentes/Icon";
+import { Modal, ModalAcoes } from "../../componentes/Modal";
+import { Button } from "../../componentes/basicos";
+
+/** Aviso mostrado ao marcar e ao cancelar a aula experimental ou a avaliação. */
+export const AVISO_SEM_DEVOLUCAO = "Aula experimental e avaliação não têm devolução: se forem canceladas, em qualquer momento, o valor pago não é devolvido.";
+
+/** Primeiro atendimento pago antes: aula experimental de pilates e avaliação de fisioterapia. */
+export const ehPrimeiroAtendimento = (a) => !!a && (a.experimental || a.modalidade === "AVALIACAO");
+
+// ---------- Pagamento (simulação): na clínica (dinheiro/cartão) ou Pix com chave e QR code fictícios ----------
+export function PagamentoModal({ pagamento, onClose }) {
+  const [forma, setForma] = useState(null); // CLINICA | PIX
+  const [copiado, setCopiado] = useState(false);
+  const aberto = !!pagamento;
+  const chave = useMemo(() => (pagamento ? chavePixSimulada(pagamento.id || pagamento.quando) : ""), [pagamento]);
+
+  function fechar() { setForma(null); setCopiado(false); onClose(); }
+  async function copiar() {
+    try { await navigator.clipboard.writeText(chave); setCopiado(true); } catch { setCopiado(false); }
+  }
+
+  return (
+    <Modal open={aberto} onClose={fechar} title="Forma de pagamento" subtitle={pagamento ? `${pagamento.nome} · ${pagamento.quando}` : ""}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="pagamento-opcoes">
+          {[["CLINICA", "Dinheiro ou cartão", "Pague na recepção da clínica, no dia do atendimento."], ["PIX", "Pix", "Pague agora com o QR code ou a chave copia e cola."]].map(([k, t, d]) => (
+            <label key={k} className={`radio-card ${forma === k ? "selected" : ""}`}>
+              <input type="radio" style={{ display: "none" }} checked={forma === k} onChange={() => setForma(k)} />
+              <span className="radio-dot">{forma === k && <span className="inner" />}</span>
+              <span>{t}<br /><small className="muted">{d}</small></span>
+            </label>
+          ))}
+        </div>
+
+        {forma === "CLINICA" && <div className="ok-box">Combinado: o pagamento será feito na clínica, em dinheiro ou cartão, no dia do atendimento.</div>}
+
+        {forma === "PIX" && (
+          <div className="pix-box">
+            <QrCodeSimulado texto={chave} />
+            <div className="pix-dados">
+              <p className="eyebrow">PIX COPIA E COLA</p>
+              <code className="pix-chave">{chave}</code>
+              <Button size="sm" variant="outline" onClick={copiar}>{copiado ? "Copiado!" : "Copiar chave Pix"}</Button>
+              <p className="muted" style={{ fontSize: 12 }}>Simulação para demonstração: nenhum valor é cobrado.</p>
+            </div>
+          </div>
+        )}
+
+        <div className="aviso-vermelho"><Icon.Alert /> <span>{AVISO_SEM_DEVOLUCAO}</span></div>
+        <ModalAcoes>
+          <Button type="button" disabled={!forma} onClick={fechar}>{forma === "PIX" ? "Já paguei" : "Concluir"}</Button>
+        </ModalAcoes>
+      </div>
+    </Modal>
+  );
+}
+
+/** Chave Pix "copia e cola" no formato do Pix, mas fictícia (só para demonstração). */
+function chavePixSimulada(base) {
+  const txid = String(base).replace(/[^a-zA-Z0-9]/g, "").slice(0, 25).toUpperCase() || "FISIOSTUDIO";
+  const conta = "0014br.gov.bcb.pix0136fisiostudio-simulacao@pix.exemplo";
+  const corpo = `000201010212${"26" + String(conta.length).padStart(2, "0") + conta}52040000530398654040.005802BR5911FISIOSTUDIO6006RECIFE62${String(txid.length + 4).padStart(2, "0")}05${String(txid.length).padStart(2, "0")}${txid}6304`;
+  return corpo + crc16(corpo);
+}
+
+function crc16(s) {
+  let crc = 0xffff;
+  for (let i = 0; i < s.length; i++) {
+    crc ^= s.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+/** Desenho com cara de QR code, gerado a partir do texto (não é lido por câmera: é só simulação). */
+function QrCodeSimulado({ texto }) {
+  const n = 29;
+  const celulas = useMemo(() => {
+    let h = 2166136261;
+    const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+    for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 16777619);
+    const finder = (x, y) => {
+      for (const [ox, oy] of [[0, 0], [n - 7, 0], [0, n - 7]]) {
+        const dx = x - ox, dy = y - oy;
+        if (dx >= -1 && dx <= 7 && dy >= -1 && dy <= 7) {
+          if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return 0;
+          const borda = dx === 0 || dy === 0 || dx === 6 || dy === 6;
+          const miolo = dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4;
+          return borda || miolo ? 1 : 0;
+        }
+      }
+      return null;
+    };
+    const lista = [];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const f = finder(x, y);
+      if (f === 1 || (f === null && rnd() > 0.52)) lista.push([x, y]);
+    }
+    return lista;
+  }, [texto]);
+  return (
+    <svg className="pix-qr" viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label="QR code Pix (simulação)">
+      <rect x="-2" y="-2" width={n + 4} height={n + 4} fill="#fff" />
+      {celulas.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" fill="#2b1a26" />)}
+    </svg>
+  );
+}

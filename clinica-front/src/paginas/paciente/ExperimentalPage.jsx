@@ -1,15 +1,22 @@
+import { useState } from "react";
 import { ir, useApp } from "../../componentes/contexto";
 import { EscolherHorario, useEnviar } from "./EscolherHorario";
 import { PacienteShell } from "./PacienteShell";
+import { AVISO_SEM_DEVOLUCAO, PagamentoModal } from "./PagamentoModal";
 import { POST } from "../../servicos/api";
 import { fmtQuando } from "../../utils/datas";
 
 export function ExperimentalPage() {
   const { recarregarMe, toast } = useApp();
   const env = useEnviar();
+  const [pagamento, setPagamento] = useState(null);
   async function confirmar(h) {
     const ok = await env.enviar(() => POST("/agendamentos", { horario_id: h.id, experimental: true }));
-    if (ok) { toast(`Aula experimental marcada para ${fmtQuando(h.inicio)}.`); recarregarMe(); ir("#/paciente"); }
+    if (ok) setPagamento({ id: ok.id, nome: "Aula experimental de pilates", quando: fmtQuando(h.inicio) });
+  }
+  function fecharPagamento() {
+    toast(`Aula experimental marcada para ${pagamento.quando}.`);
+    setPagamento(null); recarregarMe(); ir("#/paciente");
   }
   return (
     <PacienteShell ativa="inicio">
@@ -20,7 +27,8 @@ export function ExperimentalPage() {
         </div>
       </div>
       <EscolherHorario modalidade="PILATES" diasAFrente={30} onConfirmar={confirmar} textoBotao="Marcar aula experimental"
-        resumo={[["Atendimento", "Aula experimental de pilates"]]} enviando={env.enviando} erro={env.erro} />
+        resumo={[["Atendimento", "Aula experimental de pilates"]]} enviando={env.enviando} erro={env.erro} aviso={AVISO_SEM_DEVOLUCAO} />
+      <PagamentoModal pagamento={pagamento} onClose={fecharPagamento} />
     </PacienteShell>
   );
 }

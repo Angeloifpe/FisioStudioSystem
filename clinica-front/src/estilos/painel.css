@@ -161,3 +161,13 @@
 .horarios-semana-nav{display:flex;align-items:center;gap:10px;}
 .horarios-semana-nav strong{font-size:14px;}
 .btn-text.btn-text-perigo{color:var(--vermelho,#a33a3a);}
+
+/* Pagamento (simulação) e aviso de não devolução */
+.confirma-aviso{font-size:12px;line-height:1.35;color:var(--vermelho,#a33a3a);margin:0;}
+.pagamento-opcoes{display:flex;gap:10px;flex-wrap:wrap;}
+.pagamento-opcoes .radio-card{flex:1 1 200px;}
+.pix-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:1.5px solid var(--lilas-input,#e6d3df);border-radius:16px;padding:14px;}
+.pix-qr{width:150px;height:150px;flex:0 0 150px;border-radius:8px;}
+.pix-dados{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
+.pix-chave{display:block;width:100%;font-size:11px;word-break:break-all;background:var(--creme,#faf4ee);border-radius:8px;padding:8px;max-height:72px;overflow:auto;}
+@media (max-width:900px){ :where(.alt-800) .confirma-aviso{font-size:11px;} }

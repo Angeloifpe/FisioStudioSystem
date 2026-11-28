@@ -5,6 +5,7 @@ import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { EscolherHorario, useEnviar } from "./EscolherHorario";
 import { PacienteShell } from "./PacienteShell";
+import { AVISO_SEM_DEVOLUCAO, PagamentoModal } from "./PagamentoModal";
 import { regrasPaciente } from "./regras";
 import { GET, POST } from "../../servicos/api";
 import { fmtQuando } from "../../utils/datas";
@@ -24,6 +25,7 @@ export function AvaliacaoPage({ query }) {
   const inicial = query.para === "FISIOTERAPIA" ? "FISIOTERAPIA" : query.para ? "EXPERIMENTAL" : null;
   const [tipo, setTipo] = useState(inicial);
   const env = useEnviar();
+  const [pagamento, setPagamento] = useState(null);
   useEffect(() => { if (meus.dados && (!tipo || !opcoes.includes(tipo)) && opcoes.length) setTipo(opcoes[0]); }, [meus.dados]);
   // Antes do primeiro atendimento, o paciente conta sobre a queixa
   if (me && me.queixa_registrada === false) return <Redirecionar para={`#/paciente/queixa?proximo=avaliacao${query.para ? `&para=${query.para}` : ""}`} />;
@@ -31,7 +33,12 @@ export function AvaliacaoPage({ query }) {
   async function confirmar(h) {
     const experimental = tipo === "EXPERIMENTAL";
     const ok = await env.enviar(() => POST("/agendamentos", experimental ? { horario_id: h.id, experimental: true } : { horario_id: h.id, avaliacao_para: "FISIOTERAPIA" }));
-    if (ok) { toast(`${TIPOS[tipo].nome} marcada para ${fmtQuando(h.inicio)}.`); recarregarMe(); ir("#/paciente"); }
+    // Depois de marcar, o paciente escolhe a forma de pagamento
+    if (ok) setPagamento({ id: ok.id, nome: TIPOS[tipo].nome, quando: fmtQuando(h.inicio) });
+  }
+  function fecharPagamento() {
+    toast(`${pagamento.nome} marcada para ${pagamento.quando}.`);
+    setPagamento(null); recarregarMe(); ir("#/paciente");
   }
   const motivo = (t) => (t === "EXPERIMENTAL" ? (me?.liberado_pilates ? "Você já está matriculado(a)" : "Já marcada ou já feita") : r.liberado("FISIOTERAPIA") ? "Você já está matriculado(a)" : "Já marcada");
 
@@ -71,9 +78,10 @@ export function AvaliacaoPage({ query }) {
           </div>
           {tipo && <EscolherHorario key={tipo} modalidade={tipo === "EXPERIMENTAL" ? "PILATES" : "AVALIACAO"} diasAFrente={tipo === "EXPERIMENTAL" ? 30 : 60}
             onConfirmar={confirmar} textoBotao={tipo === "EXPERIMENTAL" ? "Marcar aula experimental" : "Confirmar avaliação"}
-            resumo={[["Atendimento", TIPOS[tipo].nome]]} enviando={env.enviando} erro={env.erro} />}
+            resumo={[["Atendimento", TIPOS[tipo].nome]]} enviando={env.enviando} erro={env.erro} aviso={AVISO_SEM_DEVOLUCAO} />}
         </>
       )}
+      <PagamentoModal pagamento={pagamento} onClose={fecharPagamento} />
     </PacienteShell>
   );
 }
