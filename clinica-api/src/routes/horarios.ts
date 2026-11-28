@@ -26,7 +26,8 @@ horariosRoutes.get('/', async (req, res) => {
   const admin = usuarioDe(req).papel === 'ADMIN';
 
   const horarios = await query(
-    `SELECT id, modalidade, inicio, fim, capacidade, bloqueado, vagas_restantes
+    `SELECT id, modalidade, inicio, fim, capacidade, bloqueado, vagas_restantes,
+            (modalidade <> 'PILATES' OR fn_turma_aceita_remarcacao(id)) AS aceita_remarcacao
        FROM vw_horarios_vagas
       WHERE inicio >= COALESCE($1::timestamptz, now())
         AND ($2::timestamptz IS NULL OR inicio < $2)

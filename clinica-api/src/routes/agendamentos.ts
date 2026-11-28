@@ -384,6 +384,7 @@ agendamentosRoutes.post('/pela-clinica', somente('ADMIN'), async (req, res) => {
   const dados = novoAgendamento.extend({ paciente_id: z.string().uuid() }).parse(req.body);
 
   const agendamento = await transacao(async (c) => {
+    await c.query("SELECT set_config('fisio.pela_clinica', 'on', true)"); // pode remarcar em qualquer turma
     const id = await criarAgendamento(c, dados.paciente_id, dados);
     await notificar(c, 'AGENDADO_PELA_CLINICA', id);
     return buscarAgendamento(c, id);
@@ -530,6 +531,7 @@ agendamentosRoutes.post('/:id/remarcar', somente('ADMIN'), async (req, res) => {
     }).parse(req.body);
 
   const agendamento = await transacao(async (c) => {
+    await c.query("SELECT set_config('fisio.pela_clinica', 'on', true)"); // pode remarcar em qualquer turma
     const r = dados.inicio
       ? await c.query('SELECT fn_remarcar_fisioterapia($1, $2, $3) AS id', [String(req.params.id), dados.inicio, usuarioDe(req).id])
       : await c.query('SELECT fn_remarcar_agendamento($1, $2, $3) AS id', [String(req.params.id), dados.horario_id, usuarioDe(req).id]);

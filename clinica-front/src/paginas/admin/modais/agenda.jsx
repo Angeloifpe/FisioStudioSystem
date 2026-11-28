@@ -126,7 +126,7 @@ export function FuncionamentoModal({ onClose }) {
   const dias = d.dados
     ? d.dados.func.filter((x) => x.dia_semana <= 5 || x.aberto).map((x) => ({ ...x, aulas: d.dados.grade.find((g) => g.dia_semana === x.dia_semana)?.aulas || [] }))
     : [];
-  const gradeAtual = () => d.dados.grade.flatMap((g) => g.aulas.map((a) => ({ dia_semana: g.dia_semana, inicio: a.inicio, fim: a.fim, capacidade: a.capacidade })));
+  const gradeAtual = () => d.dados.grade.flatMap((g) => g.aulas.map((a) => ({ dia_semana: g.dia_semana, inicio: a.inicio, fim: a.fim, capacidade: a.capacidade, aceita_remarcacao: a.aceita_remarcacao })));
   const somaMin = (h, min) => { const [hh, mm] = h.split(":").map(Number); const t = Math.min(hh * 60 + mm + min, 23 * 60 + 59); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 
   async function salvar(lista, abrirAulas) {
@@ -158,6 +158,17 @@ export function FuncionamentoModal({ onClose }) {
     } catch (x) { setErro(x); }
   }
 
+  // Turmas mais difíceis podem deixar de receber alunos remarcados (vale na hora)
+  const [mudandoRemarcacao, setMudandoRemarcacao] = useState(null);
+  async function mudarRemarcacao(dia, aula, aceita) {
+    setMudandoRemarcacao(`${dia.dia_semana}|${aula.inicio}`); setErro(null);
+    try {
+      await PATCH("/pilates/grade/remarcacao", { dia_semana: dia.dia_semana, inicio: aula.inicio, aceita });
+      toast(aceita ? `${aula.inicio} de ${dia.dia} volta a receber remarcações.` : `${aula.inicio} de ${dia.dia} não recebe mais remarcações.`);
+      d.recarregar();
+    } catch (x) { setErro(x); } finally { setMudandoRemarcacao(null); }
+  }
+
   async function confirmarRetirada() {
     const { dia, aula } = retirar;
     try {
@@ -175,7 +186,7 @@ export function FuncionamentoModal({ onClose }) {
       {d.dados && (
         <div className="table-wrap">
           <table className="table tabela-funcionamento">
-            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Horários</th></tr></thead>
+            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Horários</th><th>Aceita remarcação</th></tr></thead>
             <tbody>
               {dias.map((x) => (
                 <tr key={x.dia_semana}>
@@ -201,6 +212,17 @@ export function FuncionamentoModal({ onClose }) {
                           <Button size="sm" variant="text" onClick={() => { setAdicionando(null); setErro(null); }}>Voltar</Button>
                         </span>
                       )}
+                    </div>
+                  </td>
+                  <td data-label="Aceita remarcação">
+                    <div className="ag-tags grade-horarios">
+                      {x.aulas.map((a) => (
+                        <label key={a.inicio} className={`chip grade-remarcacao ${a.aceita_remarcacao ? "chip-verde" : "chip-cinza"}`} title={a.aceita_remarcacao ? "Recebe alunos remarcados" : "Não recebe alunos remarcados"}>
+                          <input type="checkbox" checked={!!a.aceita_remarcacao} disabled={!!mudandoRemarcacao} onChange={(e) => mudarRemarcacao(x, a, e.target.checked)} />
+                          {a.inicio}
+                        </label>
+                      ))}
+                      {!x.aulas.length && <span className="muted">—</span>}
                     </div>
                   </td>
                 </tr>

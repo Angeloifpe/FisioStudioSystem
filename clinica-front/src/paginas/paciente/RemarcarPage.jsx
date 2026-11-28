@@ -27,7 +27,7 @@ export function RemarcarPage({ id }) {
       <ErroBox erro={repos.erro} onTentar={repos.recarregar} />
       {repos.dados && !credito && <div className="card" style={{ maxWidth: 620 }}><p>Esta remarcação não está mais disponível (já foi usada ou expirou).</p><Button style={{ marginTop: 14 }} variant="outline" onClick={() => ir("#/paciente")}>Voltar</Button></div>}
       {credito && credito.modalidade === "FISIOTERAPIA" && <EscolherInicioFisio onConfirmar={confirmarFisio} textoBotao="Confirmar remarcação" resumo={[["Atendimento", "Fisioterapia (remarcação)"]]} enviando={env.enviando} erro={env.erro} />}
-      {credito && credito.modalidade === "PILATES" && <EscolherHorario modalidade="PILATES" diasAFrente={45} onConfirmar={confirmarHorario} textoBotao="Confirmar remarcação" resumo={[["Atendimento", "Pilates (remarcação)"]]} enviando={env.enviando} erro={env.erro} />}
+      {credito && credito.modalidade === "PILATES" && <EscolherHorario modalidade="PILATES" diasAFrente={45} soRemarcacao onConfirmar={confirmarHorario} textoBotao="Confirmar remarcação" resumo={[["Atendimento", "Pilates (remarcação)"]]} enviando={env.enviando} erro={env.erro} />}
       {credito && credito.modalidade === "AVALIACAO" && <div className="aviso-box">Para remarcar a avaliação, fale com a clínica.</div>}
     </PacienteShell>
   );

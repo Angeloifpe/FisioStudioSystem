@@ -18,7 +18,9 @@ export function SeletorRemarcacao({ a, onEscolher, enviando, erro, textoBotao, a
   const mesmoFisio = useOpcoesFisio(fisio ? diaOrig : null);
   const horarios = useCarregar(() => (fisio ? [] : GET(`/horarios${qs({ modalidade: a.modalidade, ate: isoLocal(addDias(new Date(), 45)) })}`)), [a.modalidade]);
 
-  const livres = (horarios.dados || []).filter((h) => h.id !== a.horario_id);
+  // Pilates: só turmas que a clínica liberou para remarcação (aula experimental pode qualquer uma)
+  const soTurmasDeRemarcacao = a.modalidade === "PILATES" && !a.experimental;
+  const livres = (horarios.dados || []).filter((h) => h.id !== a.horario_id && (!soTurmasDeRemarcacao || h.aceita_remarcacao !== false));
   const diasOutros = useMemo(() => new Set(livres.map((h) => chaveDia(new Date(h.inicio)))), [horarios.dados]);
   const itensOutros = livres.filter((h) => dia && chaveDia(new Date(h.inicio)) === dia)
     .map((h) => ({ chave: h.id, tipo: "horario", horario_id: h.id, inicio: h.inicio, fim: h.fim, extra: h.capacidade > 1 ? `${h.vagas_restantes} vaga${h.vagas_restantes === 1 ? "" : "s"}` : null }));

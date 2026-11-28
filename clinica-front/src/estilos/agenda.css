@@ -55,3 +55,8 @@
 .dia-ver{display:inline-flex;gap:16px;align-items:center;}
 .dia-cancelar{color:#c24b4b!important;}
 .dia-desfazer{color:var(--primaria)!important;font-weight:700;}
+
+/* Grade: turmas que aceitam remarcação (marcável) */
+.grade-remarcacao{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;}
+.grade-remarcacao input{margin:0;accent-color:var(--primaria);cursor:pointer;}
+.grade-remarcacao.chip-cinza{text-decoration:line-through;opacity:.8;}

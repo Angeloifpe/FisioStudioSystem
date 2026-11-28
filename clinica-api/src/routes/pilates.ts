@@ -120,15 +120,32 @@ const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
 
 /** Grade semanal das aulas de pilates (nesses horários não se marca fisioterapia). */
 pilatesRoutes.get('/grade', async (_req, res) => {
-  const aulas = await query<{ dia_semana: number; inicio: string; fim: string; capacidade: number }>(
-    `SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim, capacidade
+  const aulas = await query<{ dia_semana: number; inicio: string; fim: string; capacidade: number; aceita_remarcacao: boolean }>(
+    `SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim, capacidade, aceita_remarcacao
        FROM pilates_grade ORDER BY dia_semana, inicio`,
   );
   res.json([1, 2, 3, 4, 5].map((dia) => ({
     dia_semana: dia,
     dia: nomesDias[dia],
-    aulas: aulas.filter((a) => a.dia_semana === dia).map(({ inicio, fim, capacidade }) => ({ inicio, fim, capacidade })),
+    aulas: aulas.filter((a) => a.dia_semana === dia).map(({ inicio, fim, capacidade, aceita_remarcacao }) => ({ inicio, fim, capacidade, aceita_remarcacao })),
   })));
+});
+
+/** Cliente escolhe se a turma (dia + horário da grade) aceita alunos remarcados. */
+pilatesRoutes.patch('/grade/remarcacao', somente('ADMIN'), async (req, res) => {
+  const dados = z.object({
+    dia_semana: z.number().int().min(1).max(5),
+    inicio: hora,
+    aceita: z.boolean(),
+  }).parse(req.body);
+  const r = await queryOne(
+    `UPDATE pilates_grade SET aceita_remarcacao = $3
+      WHERE dia_semana = $1 AND inicio = $2::time
+      RETURNING dia_semana, to_char(inicio, 'HH24:MI') AS inicio, aceita_remarcacao`,
+    [dados.dia_semana, dados.inicio, dados.aceita],
+  );
+  if (!r) throw naoEncontrado('Turma da grade');
+  res.json(r);
 });
 
 /**
@@ -182,6 +199,7 @@ pilatesRoutes.put('/grade', somente('ADMIN'), async (req, res) => {
     inicio: hora,
     fim: hora,
     capacidade: z.number().int().min(1).max(8, 'Máximo de 8 alunos por turma').optional(),
+    aceita_remarcacao: z.boolean().optional(),
   }).refine((a) => a.fim > a.inicio, { message: 'O fim precisa ser depois do início', path: ['fim'] }))
     .min(1, 'Informe pelo menos uma aula').max(60).parse(req.body);
 
@@ -193,14 +211,18 @@ pilatesRoutes.put('/grade', somente('ADMIN'), async (req, res) => {
   }
 
   const removidas = await transacao(async (c) => {
+    // Turmas que já existiam mantêm a escolha de aceitar remarcação (se não vier outra)
+    const antes = new Map((await c.query(`SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, aceita_remarcacao FROM pilates_grade`)).rows
+      .map((g) => [`${g.dia_semana}|${g.inicio}`, g.aceita_remarcacao as boolean]));
     await c.query('DELETE FROM pilates_grade');
     // Sem capacidade informada: a padrão da clínica
     await c.query(
-      `INSERT INTO pilates_grade (dia_semana, inicio, fim, capacidade)
-       SELECT g.dia, g.inicio, g.fim, COALESCE(g.capacidade, (SELECT capacidade_padrao_pilates FROM config_clinica))
-         FROM unnest($1::smallint[], $2::time[], $3::time[], $4::smallint[]) AS g(dia, inicio, fim, capacidade)`,
+      `INSERT INTO pilates_grade (dia_semana, inicio, fim, capacidade, aceita_remarcacao)
+       SELECT g.dia, g.inicio, g.fim, COALESCE(g.capacidade, (SELECT capacidade_padrao_pilates FROM config_clinica)), g.aceita
+         FROM unnest($1::smallint[], $2::time[], $3::time[], $4::smallint[], $5::boolean[]) AS g(dia, inicio, fim, capacidade, aceita)`,
       [aulas.map((a) => a.dia_semana), aulas.map((a) => a.inicio), aulas.map((a) => a.fim),
-        aulas.map((a) => a.capacidade ?? null)],
+        aulas.map((a) => a.capacidade ?? null),
+        aulas.map((a) => a.aceita_remarcacao ?? antes.get(`${a.dia_semana}|${a.inicio}`) ?? true)],
     );
     // Aulas futuras que saíram da grade e não têm nenhum agendamento: saem da agenda.
     // As que têm alunos continuam (a clínica decide pela Agenda).

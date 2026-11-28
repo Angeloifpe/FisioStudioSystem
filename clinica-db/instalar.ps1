@@ -323,6 +323,15 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 028 já aplicada.'
   }
+
+  $tem029 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'pilates_grade' AND column_name = 'aceita_remarcacao'"
+  if ($tem029 -ne '1') {
+    Write-Host 'Aplicando atualização 029_turmas_que_aceitam_remarcacao.sql (turmas que aceitam remarcação)...'
+    Executar 'atualização 029' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '029_turmas_que_aceitam_remarcacao.sql') }
+  }
+  else {
+    Write-Host 'Atualização 029 já aplicada.'
+  }
 }
 
 # 3. Cria o banco
