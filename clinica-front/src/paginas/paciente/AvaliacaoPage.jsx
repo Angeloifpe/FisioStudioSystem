@@ -40,7 +40,7 @@ export function AvaliacaoPage({ query }) {
     const p = pagamento;
     setPagamento(null);
     if (!r) return; // voltou sem pagar: nada foi marcado
-    toast(r.forma === "PIX" ? `${p.nome} agendada para ${p.quando}.` : `${p.nome} reservada para ${p.quando}: aguardando pagamento na clínica.`);
+    toast(`${p.nome} marcada para ${p.quando}: aguardando confirmação do pagamento pela clínica.`);
     recarregarMe(); ir("#/paciente");
   }
   const motivo = (t) => (t === "EXPERIMENTAL" ? (me?.liberado_pilates ? "Você já está matriculado(a)" : "Já marcada ou já feita") : r.liberado("FISIOTERAPIA") ? "Você já está matriculado(a)" : "Já marcada");

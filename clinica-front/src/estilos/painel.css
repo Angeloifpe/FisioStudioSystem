@@ -171,3 +171,9 @@
 .pix-dados{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
 .pix-chave{display:block;width:100%;font-size:11px;word-break:break-all;background:var(--creme,#faf4ee);border-radius:8px;padding:8px;max-height:72px;overflow:auto;}
 @media (max-width:900px){ :where(.alt-800) .confirma-aviso{font-size:11px;} }
+
+/* Pagamento: valor, instrução do Pix e aviso de cancelado sem pagamento */
+.pagamento-valor{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:var(--lilas-claro,#f3e8ef);border-radius:14px;padding:10px 14px;font-size:14px;}
+.pagamento-valor strong{font-size:22px;color:var(--ameixa-escura,#4a2240);}
+.pix-instrucao{flex:1 1 100%;display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:13px;border-top:1px solid var(--lilas-input,#e6d3df);padding-top:10px;}
+.aviso-sem-pagamento{align-items:center;flex-wrap:wrap;gap:10px;}

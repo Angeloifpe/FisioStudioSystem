@@ -368,6 +368,20 @@ agendamentosRoutes.get('/primeiros-atendimentos', somente('ADMIN'), async (req, 
   res.json(lista);
 });
 
+/**
+ * Clínica marca a aula experimental/avaliação como não paga: o horário é cancelado
+ * ("Cancelado por não efetuação do pagamento") e o paciente pode marcar de novo.
+ */
+agendamentosRoutes.post('/:id/cancelar-sem-pagamento', somente('ADMIN'), async (req, res) => {
+  const id = String(req.params.id);
+  const agendamento = await transacao(async (c) => {
+    await c.query('SELECT fn_cancelar_sem_pagamento($1, $2)', [id, usuarioDe(req).id]);
+    await c.query('SELECT fn_notificar_agendamento($1, $2, $3)', ['CANCELADO_PELA_CLINICA', id, 'Cancelado por não efetuação do pagamento']);
+    return buscarAgendamento(c, id);
+  });
+  res.json(agendamento);
+});
+
 /** Clínica volta o pagamento do primeiro atendimento para "não pago" (sai de Atendimentos). */
 agendamentosRoutes.post('/:id/desfazer-pagamento', somente('ADMIN'), async (req, res) => {
   const id = String(req.params.id);

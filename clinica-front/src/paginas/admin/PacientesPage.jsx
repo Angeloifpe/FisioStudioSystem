@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Icon } from "../../componentes/Icon";
+import { ModalAcao } from "../../componentes/Modal";
 import { Button, Carregando, Chip, ErroBox, SituacaoChip, Vazio } from "../../componentes/basicos";
 import { useApp } from "../../componentes/contexto";
 import { ir } from "../../componentes/contexto";
@@ -74,12 +75,13 @@ export function AdminPacientesPage({ query }) {
 function TabelaPrimeiros({ carregando, lista, experimental }) {
   const { toast } = useApp();
   const [mudando, setMudando] = useState(null);
+  const [naoPago, setNaoPago] = useState(null);
   const pago = (a) => !!(a.pagamento_confirmado_em || a.pago_em);
-  async function mudar(a, paraPago) {
+  async function marcarPago(a) {
     setMudando(a.id);
     try {
-      await POST(`/agendamentos/${a.id}/${paraPago ? "confirmar-pagamento" : "desfazer-pagamento"}`);
-      toast(paraPago ? `${a.nome_completo}: pago. O horário entra em Atendimentos.` : `${a.nome_completo}: não pago. O horário sai de Atendimentos até o pagamento.`);
+      await POST(`/agendamentos/${a.id}/confirmar-pagamento`);
+      toast(`${a.nome_completo}: pago. O horário entra em Atendimentos e fica confirmado para o paciente.`);
       carregando.recarregar();
     } catch (x) { toast(x.message, true); } finally { setMudando(null); }
   }
@@ -98,19 +100,27 @@ function TabelaPrimeiros({ carregando, lista, experimental }) {
                 <td data-label={experimental ? "Aula experimental" : "Avaliação"}>{fmtDiaCurto(a.inicio)} às {fmtHora(a.inicio)}</td>
                 <td data-label="Pagamento">
                   {pago(a) ? <Chip color="verde">Pago{a.pagamento_escolhido === "PIX" ? " (Pix)" : ""}</Chip> : <Chip color="amarelo">Não pago</Chip>}
-                  {!pago(a) && a.pagamento_escolhido === "NA_CLINICA" && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Vai pagar na clínica</div>}
+                  {!pago(a) && a.pagamento_escolhido && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{a.pagamento_escolhido === "PIX" ? "Pix: conferir o comprovante" : "Vai pagar na clínica"}</div>}
                 </td>
                 <td data-label="Telefone">{fmtTel(a.telefone)}</td>
                 <td data-label="" onClick={(e) => e.stopPropagation()}>
-                  {pago(a)
-                    ? <Button size="sm" variant="outline" carregando={mudando === a.id} disabled={!a.pagamento_confirmado_em} onClick={() => mudar(a, false)}>Marcar como não pago</Button>
-                    : <Button size="sm" carregando={mudando === a.id} onClick={() => mudar(a, true)}>Marcar como pago</Button>}
+                  <div className="ag-acoes" style={{ flexWrap: "nowrap" }}>
+                    {!pago(a) && <Button size="sm" carregando={mudando === a.id} onClick={() => marcarPago(a)}>Marcar como pago</Button>}
+                    <Button size="sm" variant="danger-outline" onClick={() => setNaoPago(a)}>Marcar como não pago</Button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      <ModalAcao open={!!naoPago} onClose={(r, ok) => { setNaoPago(null); if (ok) carregando.recarregar(); }}
+        title="Marcar como não pago" textoBotao="Cancelar o horário" variante="danger-outline"
+        subtitle={naoPago ? `${naoPago.nome_completo} · ${fmtDiaCurto(naoPago.inicio)} às ${fmtHora(naoPago.inicio)}` : ""}
+        acao={() => POST(`/agendamentos/${naoPago.id}/cancelar-sem-pagamento`)}
+        sucesso="Horário cancelado por não efetuação do pagamento. O paciente pode marcar de novo.">
+        <p style={{ fontSize: 14 }}>O horário será <strong>cancelado por não efetuação do pagamento</strong> e a vaga fica livre. O paciente vê o aviso na Home e pode marcar uma nova {experimental ? "aula experimental" : "avaliação de fisioterapia"}.</p>
+      </ModalAcao>
     </div>
   );
 }

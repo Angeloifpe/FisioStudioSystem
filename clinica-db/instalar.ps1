@@ -350,6 +350,15 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 031 já aplicada.'
   }
+
+  $tem032 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_cancelar_sem_pagamento'"
+  if ($tem032 -ne '1') {
+    Write-Host 'Aplicando atualização 032_pix_aguarda_confirmacao_e_cancelar_sem_pagamento.sql (Pix aguarda confirmação; cancelar sem pagamento)...'
+    Executar 'atualização 032' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '032_pix_aguarda_confirmacao_e_cancelar_sem_pagamento.sql') }
+  }
+  else {
+    Write-Host 'Atualização 032 já aplicada.'
+  }
 }
 
 # 3. Cria o banco

@@ -3,13 +3,13 @@ import { Icon } from "../../componentes/Icon";
 import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/basicos";
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
-import { AcoesAtendimentoPaciente, ItemAtendimento } from "./ItemAtendimento";
+import { AcoesAtendimentoPaciente, ChipConfirmacao, ItemAtendimento } from "./ItemAtendimento";
 import { HorariosFixosCard } from "./HorariosFixosCard";
 import { SeletorDia } from "../../componentes/agendamento";
 import { PacienteShell, PassosPaciente, chipPaciente } from "./PacienteShell";
 import { cap, regrasPaciente, textoPrazo } from "./regras";
 import { GET, POST } from "../../servicos/api";
-import { PARA } from "../../utils/constantes";
+import { MOTIVO_SEM_PAGAMENTO, PARA } from "../../utils/constantes";
 import { DIA_SEMANA_API, addDias, chaveDia, fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando, segundaDaSemana } from "../../utils/datas";
 import { primeiroNome } from "../../utils/formatos";
 
@@ -44,6 +44,11 @@ export function PacienteInicioPage({ query }) {
     catch (x) { toast(x.message, true); } finally { setPedindo(false); }
   }
 
+  // Cancelados por falta de pagamento (últimos 30 dias), se ainda não marcou outro do mesmo tipo
+  const limiteAviso = Date.now() - 30 * 24 * 3600 * 1000;
+  const semPagamento = (meus.dados || []).filter((a) => a.status === "CANCELADO" && a.motivo_cancelamento === MOTIVO_SEM_PAGAMENTO && new Date(a.inicio).getTime() > limiteAviso)
+    .filter((a) => !r.ativos.some((x) => (a.experimental ? x.experimental : x.modalidade === "AVALIACAO" && x.avaliacao_para === a.avaliacao_para)))
+    .filter((a, i, l) => l.findIndex((y) => y.experimental === a.experimental) === i);
   // Aulas experimentais de pilates marcadas (primeiro atendimento do pilates)
   const expMarcadas = r.ativos.filter((a) => a.experimental);
   // "Próximo passo" conforme a situação e as liberações
@@ -65,7 +70,7 @@ export function PacienteInicioPage({ query }) {
       cor: "verde", rotulo: null,
       titulo: r.avaliacoesAtivas.length && expMarcadas.length ? "Sua aula experimental e sua avaliação estão marcadas"
         : expMarcadas.length ? "Sua aula experimental está marcada" : "Sua avaliação está marcada",
-      texto: "Compareça no horário. Se precisar cancelar, o valor da aula experimental e da avaliação não é devolvido, em qualquer momento. Após a avaliação, você será alocada(o) em um horário fixo.",
+      texto: "Compareça no horário. Se precisar cancelar, o valor da aula experimental e da avaliação não é estornado. Após a avaliação, você será alocada(o) em um horário fixo.",
       botoes: [
         ...avaliaveis.map((m) => <Button key={m} variant="outline" size="sm" onClick={() => irAvaliar(m)}>Marcar também avaliação de {PARA[m]}</Button>),
         r.podeExperimental && <Button key="e" size="sm" variant="outline" onClick={() => ir("#/paciente/experimental")}>Marcar também aula experimental de pilates</Button>,
@@ -123,6 +128,12 @@ export function PacienteInicioPage({ query }) {
       <div className={`cols inicio-cols ${temRemarcacoes ? "com-remarcacoes" : ""}`}>
         <div className="col inicio-col" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {!meus.dados && meus.carregando && <div className="card"><Carregando /></div>}
+          {semPagamento.map((a) => (
+            <div key={a.id} className="aviso-vermelho aviso-sem-pagamento">
+              <span style={{ flex: 1 }}><strong>Horário cancelado por não efetuação do pagamento.</strong> Sua {a.experimental ? "aula experimental de pilates" : "avaliação de fisioterapia"} de {fmtQuando(a.inicio)} foi cancelada porque a clínica não recebeu o pagamento.</span>
+              <Button size="sm" onClick={() => ir(a.experimental ? "#/paciente/avaliacao?para=PILATES" : "#/paciente/avaliacao?para=FISIOTERAPIA")}>{a.experimental ? "Marcar nova aula experimental" : "Marcar nova avaliação de fisioterapia"}</Button>
+            </div>
+          ))}
           {passo && (
             <div className={`card passo-card passo-${passo.cor}`}>
               {passo.rotulo !== null && <p className="eyebrow">{passo.rotulo || "PRÓXIMO PASSO"}</p>}
@@ -176,7 +187,7 @@ export function PacienteInicioPage({ query }) {
               <h3 style={{ fontSize: 22 }}>Aula experimental de pilates</h3>
               {expMarcadas.map((a) => (
                 <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small>{a.aguardando_pagamento ? <div style={{ marginTop: 6 }}><Chip color="amarelo">Aguardando pagamento</Chip></div> : <div style={{ marginTop: 6 }}><Chip color="verde">Agendado</Chip></div>}</div>
+                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small><div style={{ marginTop: 6 }}><ChipConfirmacao a={a} /></div></div>
                   <AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={antecedencia} />
                 </div>
               ))}
@@ -187,7 +198,7 @@ export function PacienteInicioPage({ query }) {
               <h3 style={{ fontSize: 22 }}>Avaliação de fisioterapia</h3>
               {avalFisio.map((a) => (
                 <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small>{a.aguardando_pagamento ? <div style={{ marginTop: 6 }}><Chip color="amarelo">Aguardando pagamento</Chip></div> : <div style={{ marginTop: 6 }}><Chip color="verde">Agendado</Chip></div>}</div>
+                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small><div style={{ marginTop: 6 }}><ChipConfirmacao a={a} /></div></div>
                   <AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={antecedencia} />
                 </div>
               ))}

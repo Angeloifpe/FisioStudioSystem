@@ -2,13 +2,15 @@ import { useState, useMemo } from "react";
 import { Icon } from "../../componentes/Icon";
 import { Modal, ModalAcoes } from "../../componentes/Modal";
 import { Button, ErroBox } from "../../componentes/basicos";
+import { useApp } from "../../componentes/contexto";
 import { POST } from "../../servicos/api";
+import { VALOR_AVALIACAO_FISIO, VALOR_EXPERIMENTAL, fmtReais, linkWhatsApp } from "../../utils/constantes";
 
 /** Aviso mostrado ao marcar, pagar e cancelar: cita só o atendimento em questão. */
 export function avisoSemDevolucao(experimental) {
   return experimental
-    ? "A aula experimental de pilates não tem devolução: se for cancelada, em qualquer momento, o valor pago não é devolvido."
-    : "A avaliação de fisioterapia não tem devolução: se for cancelada, em qualquer momento, o valor pago não é devolvido.";
+    ? "A aula experimental de pilates não tem devolução: se for cancelada, o valor pago não é estornado."
+    : "A avaliação de fisioterapia não tem devolução: se for cancelada, o valor pago não é estornado.";
 }
 
 /** Card levemente vermelho com o aviso de não devolução. */
@@ -30,7 +32,10 @@ export function PagamentoModal({ pagamento, onClose }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(null);
   const [copiado, setCopiado] = useState(false);
+  const { me } = useApp();
   const aberto = !!pagamento;
+  const valor = pagamento?.experimental ? VALOR_EXPERIMENTAL : VALOR_AVALIACAO_FISIO;
+  const msgWhats = pagamento ? `Olá! Sou ${me?.nome_completo || "paciente"} e paguei por Pix a ${pagamento.nome.toLowerCase()} de ${pagamento.quando} (${fmtReais(valor)}). Segue o comprovante.` : "";
   const chave = useMemo(() => (pagamento ? chavePixSimulada(pagamento.id || pagamento.quando) : ""), [pagamento]);
 
   function fechar(resultado) { setForma(null); setCopiado(false); setErro(null); onClose(resultado || null); }
@@ -51,8 +56,9 @@ export function PagamentoModal({ pagamento, onClose }) {
   return (
     <Modal open={aberto} onClose={() => fechar(false)} title="Pagamento" subtitle={pagamento ? `${pagamento.nome} · ${pagamento.quando}` : ""}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="pagamento-valor"><span>Valor da {pagamento?.experimental ? "aula experimental de pilates" : "avaliação de fisioterapia"}</span><strong>{fmtReais(valor)}</strong></div>
         <div className="pagamento-opcoes">
-          {[["PIX", "Pix", "Pague agora com o QR code ou a chave copia e cola. O horário fica agendado na hora."], ["CLINICA", "Dinheiro ou cartão", "Pague na recepção da clínica. Até lá, o horário fica aguardando pagamento."]].map(([k, t, d]) => (
+          {[["PIX", "Pix", "Pague com o QR code ou a chave copia e cola e envie o comprovante pelo WhatsApp."], ["CLINICA", "Dinheiro ou cartão", "Pague na recepção da clínica."]].map(([k, t, d]) => (
             <label key={k} className={`radio-card ${forma === k ? "selected" : ""}`}>
               <input type="radio" style={{ display: "none" }} checked={forma === k} onChange={() => setForma(k)} />
               <span className="radio-dot">{forma === k && <span className="inner" />}</span>
@@ -61,7 +67,7 @@ export function PagamentoModal({ pagamento, onClose }) {
           ))}
         </div>
 
-        {forma === "CLINICA" && <div className="aviso-box"><span>O horário fica reservado com o status <strong>Aguardando pagamento</strong>. Vá até a clínica e pague em dinheiro ou cartão; quando a clínica registrar o pagamento, ele passa a <strong>Agendado</strong>.</span></div>}
+        {forma === "CLINICA" && <div className="aviso-box"><span>Vá até a clínica e pague em dinheiro ou cartão. Quando a clínica registrar o pagamento, seu agendamento será confirmado.</span></div>}
 
         {forma === "PIX" && (
           <div className="pix-box">
@@ -72,6 +78,10 @@ export function PagamentoModal({ pagamento, onClose }) {
               <Button size="sm" variant="outline" onClick={copiar}>{copiado ? "Copiado!" : "Copiar chave Pix"}</Button>
               <p className="muted" style={{ fontSize: 12 }}>Simulação para demonstração: nenhum valor é cobrado.</p>
             </div>
+            <div className="pix-instrucao">
+              <p><strong>Depois de pagar, envie o comprovante do Pix para a clínica pelo WhatsApp.</strong> Seu horário fica como <strong>Aguardando confirmação</strong> até a clínica conferir o pagamento; aí ele passa a <strong>Confirmado</strong>.</p>
+              <a className="btn btn-outline btn-sm" href={linkWhatsApp(msgWhats)} target="_blank" rel="noopener noreferrer">Enviar comprovante pelo WhatsApp</a>
+            </div>
           </div>
         )}
 
@@ -79,7 +89,7 @@ export function PagamentoModal({ pagamento, onClose }) {
         <ErroBox erro={erro} />
         <ModalAcoes>
           <Button type="button" variant="outline" onClick={() => fechar(null)}>Voltar</Button>
-          <Button type="button" disabled={!forma} carregando={enviando} onClick={concluir}>{forma === "PIX" ? "Já paguei" : forma === "CLINICA" ? "Reservar e pagar na clínica" : "Escolha a forma"}</Button>
+          <Button type="button" disabled={!forma} carregando={enviando} onClick={concluir}>Pronto</Button>
         </ModalAcoes>
       </div>
     </Modal>

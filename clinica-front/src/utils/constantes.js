@@ -39,3 +39,18 @@ export const SITUACAO = {
 
 /** Forma de pagamento escolhida pelo paciente (aula experimental e avaliação). */
 export const PAGAMENTO_ESCOLHIDO = { NA_CLINICA: "Paga na clínica", PIX: "Pix" };
+
+/** Valores do primeiro atendimento (pago antes). */
+export const VALOR_EXPERIMENTAL = 200;
+export const VALOR_AVALIACAO_FISIO = 150;
+export const fmtReais = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * WhatsApp da dona da clínica (só números, com DDI 55 e DDD), para o paciente
+ * enviar o comprovante do Pix. TROQUE pelo número real.
+ */
+export const WHATSAPP_CLINICA = "5581900000000";
+export const linkWhatsApp = (texto) => `https://wa.me/${WHATSAPP_CLINICA}?text=${encodeURIComponent(texto)}`;
+
+/** Motivo gravado quando a clínica marca o primeiro atendimento como não pago. */
+export const MOTIVO_SEM_PAGAMENTO = "Cancelado por não efetuação do pagamento";

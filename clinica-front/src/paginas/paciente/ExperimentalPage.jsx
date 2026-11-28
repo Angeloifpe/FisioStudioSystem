@@ -18,7 +18,7 @@ export function ExperimentalPage() {
     const p = pagamento;
     setPagamento(null);
     if (!r) return;
-    toast(r.forma === "PIX" ? `Aula experimental agendada para ${p.quando}.` : `Aula experimental reservada para ${p.quando}: aguardando pagamento na clínica.`);
+    toast(`Aula experimental marcada para ${p.quando}: aguardando confirmação do pagamento pela clínica.`);
     recarregarMe(); ir("#/paciente");
   }
   return (
