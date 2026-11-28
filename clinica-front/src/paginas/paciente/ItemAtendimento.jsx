@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Button, Chip, ModChip, StatusChip } from "../../componentes/basicos";
 import { CancelarModal } from "./CancelarModal";
+import { PagamentoModal, ehPrimeiroAtendimento } from "./PagamentoModal";
 import { RemarcarModal } from "./RemarcarModal";
 import { nomeAtendimento } from "./regras";
-import { PARA, nomeAvaliacao } from "../../utils/constantes";
-import { fmtDiaCurto, fmtDiaLongo, fmtHora } from "../../utils/datas";
+import { PAGAMENTO_ESCOLHIDO, PARA, nomeAvaliacao } from "../../utils/constantes";
+import { fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando } from "../../utils/datas";
 
 // ---------- Ações de um atendimento do paciente ----------
 export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 1440 }) {
@@ -27,6 +28,10 @@ export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 1440 }) {
         <Button size="sm" variant="text" onClick={() => setModal("cancelar")}>Cancelar {nome}</Button>
       )}
       {pago && a.status === "AGENDADO" && <span className="muted" style={{ fontSize: 12 }}>Aula paga: não pode ser desmarcada</span>}
+      {ehPrimeiroAtendimento(a) && a.status === "AGENDADO" && futuro && !pago && (
+        <Button size="sm" variant="text" onClick={() => setModal("pagamento")}>{a.pagamento_escolhido ? `Pagamento: ${PAGAMENTO_ESCOLHIDO[a.pagamento_escolhido]}` : "Escolher pagamento"}</Button>
+      )}
+      {modal === "pagamento" && <PagamentoModal pagamento={{ id: a.id, nome: a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para), quando: fmtQuando(a.inicio) }} onClose={fechar} />}
       {modal === "cancelar" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} />}
       {modal === "remarcar-pilates" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} remarcar />}
       {modal === "remarcar" && <RemarcarModal a={a} open onClose={fechar} antecedencia={antecedencia} />}

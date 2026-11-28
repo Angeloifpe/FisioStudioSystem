@@ -36,8 +36,9 @@ export function AvaliacaoPage({ query }) {
     // Depois de marcar, o paciente escolhe a forma de pagamento
     if (ok) setPagamento({ id: ok.id, nome: TIPOS[tipo].nome, quando: fmtQuando(h.inicio) });
   }
-  function fecharPagamento() {
+  function fecharPagamento(gravou) {
     toast(`${pagamento.nome} marcada para ${pagamento.quando}.`);
+    if (!gravou) toast("Você pode escolher a forma de pagamento depois, no atendimento marcado.");
     setPagamento(null); recarregarMe(); ir("#/paciente");
   }
   const motivo = (t) => (t === "EXPERIMENTAL" ? (me?.liberado_pilates ? "Você já está matriculado(a)" : "Já marcada ou já feita") : r.liberado("FISIOTERAPIA") ? "Você já está matriculado(a)" : "Já marcada");

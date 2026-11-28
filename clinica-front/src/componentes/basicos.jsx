@@ -68,3 +68,12 @@ export function Avatar({ name, foto }) { return <div className="avatar">{foto ? 
 export function InfoBadge({ children }) {
   return <div className="badge-info"><div className="badge-info-icon">i</div><div style={{ fontSize: 14, flex: 1 }}>{children}</div></div>;
 }
+
+/** Forma de pagamento escolhida pelo paciente (aula experimental e avaliação de fisioterapia). */
+export function PagamentoChip({ a }) {
+  if (!(a.experimental || a.modalidade === "AVALIACAO") || a.status === "CANCELADO") return null;
+  if (a.pago_em) return <Chip color="verde">Pago</Chip>;
+  if (a.pagamento_escolhido === "PIX") return <Chip color="verde">Pix</Chip>;
+  if (a.pagamento_escolhido === "NA_CLINICA") return <Chip color="azul">Paga na clínica</Chip>;
+  return <Chip color="cinza">Pagamento não escolhido</Chip>;
+}

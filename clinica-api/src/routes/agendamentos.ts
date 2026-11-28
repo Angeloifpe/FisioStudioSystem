@@ -14,7 +14,7 @@ const camposAgendamento = `
   a.id, a.paciente_id, a.horario_id, h.modalidade, h.inicio, h.fim,
   a.status, a.experimental, a.avaliacao_para, a.reposicao_de, a.reposicao_liberada, a.remarcado_de, a.fixo_id,
   a.presenca_confirmada_em, a.cancelamento_solicitado_em, a.motivo_cancelamento, a.cancelado_fora_do_prazo,
-  a.presenca_registrada_em, a.pago_em, a.forma_pagamento,
+  a.presenca_registrada_em, a.pago_em, a.forma_pagamento, a.pagamento_escolhido, a.pagamento_escolhido_em,
   (a.experimental AND a.pago_em IS NOT NULL AND a.status = 'FALTA') AS conta_como_dada, a.criado_em,
   (SELECT ho.inicio FROM agendamentos ao JOIN horarios ho ON ho.id = ao.horario_id
     WHERE ao.id = a.reposicao_de) AS reposicao_de_inicio`;
@@ -551,6 +551,22 @@ agendamentosRoutes.post('/:id/pagamento', somente('ADMIN'), async (req, res) => 
 
   const agendamento = await transacao(async (c) => {
     await c.query('SELECT fn_registrar_pagamento_experimental($1, $2, $3)', [id, forma, usuarioDe(req).id]);
+    return buscarAgendamento(c, id);
+  });
+  res.json(agendamento);
+});
+
+/**
+ * Paciente escolhe a forma de pagamento da aula experimental ou da avaliação
+ * (na clínica ou Pix). Só registra a escolha: não confirma o pagamento.
+ */
+agendamentosRoutes.post('/:id/forma-pagamento', async (req, res) => {
+  const { forma } = z.object({ forma: z.enum(['NA_CLINICA', 'PIX']) }).parse(req.body);
+  const u = usuarioDe(req);
+  if (!u.pacienteId) throw new ErroHttp(403, 'Só o paciente escolhe a forma de pagamento');
+  const id = String(req.params.id);
+  const agendamento = await transacao(async (c) => {
+    await c.query('SELECT fn_escolher_pagamento($1, $2, $3)', [id, u.pacienteId, forma]);
     return buscarAgendamento(c, id);
   });
   res.json(agendamento);

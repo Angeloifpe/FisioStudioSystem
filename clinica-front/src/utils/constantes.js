@@ -36,3 +36,6 @@ export const SITUACAO = {
   ALTA: ["Alta", "cinza"],
   INTERROMPIDO: ["Interrompido", "vermelho"],
 };
+
+/** Forma de pagamento escolhida pelo paciente (aula experimental e avaliação). */
+export const PAGAMENTO_ESCOLHIDO = { NA_CLINICA: "Paga na clínica", PIX: "Pix" };

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ModalAcao } from "../../componentes/Modal";
-import { Button, Carregando, Chip, ErroBox, ModChip, SituacaoChip, StatusChip, Vazio } from "../../componentes/basicos";
+import { Button, Carregando, Chip, ErroBox, ModChip, SituacaoChip, StatusChip, Vazio, PagamentoChip } from "../../componentes/basicos";
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell, QueixaResumo } from "./AdminShell";
@@ -194,6 +194,7 @@ export function AdminPacienteDetalhePage({ id }) {
                 <div className="list-row" style={{ flexWrap: "wrap" }}>
                   <span style={{ flex: 1, fontSize: 14 }}><strong>{fmtDiaCurto((avalFisioMarcada || avalFisioPendente).inicio)}</strong> às {fmtHora((avalFisioMarcada || avalFisioPendente).inicio)}</span>
                   <ChipPrimeiro a={avalFisioMarcada || avalFisioPendente} av={avaliacaoDe.get((avalFisioMarcada || avalFisioPendente).id)} />
+                  <PagamentoChip a={avalFisioMarcada || avalFisioPendente} />
                 </div>
                 <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>Depois da avaliação, matricule o paciente na fisioterapia para marcar as sessões.</p>
               </div>
@@ -336,7 +337,7 @@ function ListaPrimeiroAtendimento({ lista, avaliacaoDe, vazio }) {
           <div key={a.id} className="ag-item">
             <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDataBR(chaveDia(a.inicio))}</div></div>
             <div className="ag-info">
-              <div className="ag-tags"><span style={{ fontWeight: 600 }}>{a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para)}</span><ChipPrimeiro a={a} av={av} /></div>
+              <div className="ag-tags"><span style={{ fontWeight: 600 }}>{a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para)}</span><ChipPrimeiro a={a} av={av} /><PagamentoChip a={a} /></div>
               {av?.observacoes && <p style={{ fontSize: 14, marginTop: 6 }}>{av.observacoes}</p>}
             </div>
           </div>

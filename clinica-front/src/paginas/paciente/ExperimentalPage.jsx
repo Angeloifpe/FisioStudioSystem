@@ -14,8 +14,9 @@ export function ExperimentalPage() {
     const ok = await env.enviar(() => POST("/agendamentos", { horario_id: h.id, experimental: true }));
     if (ok) setPagamento({ id: ok.id, nome: "Aula experimental de pilates", quando: fmtQuando(h.inicio) });
   }
-  function fecharPagamento() {
+  function fecharPagamento(gravou) {
     toast(`Aula experimental marcada para ${pagamento.quando}.`);
+    if (!gravou) toast("Você pode escolher a forma de pagamento depois, no atendimento marcado.");
     setPagamento(null); recarregarMe(); ir("#/paciente");
   }
   return (

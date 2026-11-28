@@ -1,7 +1,8 @@
 import { useState, useMemo } from "react";
 import { Icon } from "../../componentes/Icon";
 import { Modal, ModalAcoes } from "../../componentes/Modal";
-import { Button } from "../../componentes/basicos";
+import { Button, ErroBox } from "../../componentes/basicos";
+import { POST } from "../../servicos/api";
 
 /** Aviso mostrado ao marcar e ao cancelar a aula experimental ou a avaliação. */
 export const AVISO_SEM_DEVOLUCAO = "Aula experimental e avaliação não têm devolução: se forem canceladas, em qualquer momento, o valor pago não é devolvido.";
@@ -12,17 +13,27 @@ export const ehPrimeiroAtendimento = (a) => !!a && (a.experimental || a.modalida
 // ---------- Pagamento (simulação): na clínica (dinheiro/cartão) ou Pix com chave e QR code fictícios ----------
 export function PagamentoModal({ pagamento, onClose }) {
   const [forma, setForma] = useState(null); // CLINICA | PIX
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState(null);
   const [copiado, setCopiado] = useState(false);
   const aberto = !!pagamento;
   const chave = useMemo(() => (pagamento ? chavePixSimulada(pagamento.id || pagamento.quando) : ""), [pagamento]);
 
-  function fechar() { setForma(null); setCopiado(false); onClose(); }
+  function fechar(gravou) { setForma(null); setCopiado(false); setErro(null); onClose(gravou); }
+  // Grava a escolha no agendamento (a clínica vê); não confirma o pagamento
+  async function concluir() {
+    setEnviando(true); setErro(null);
+    try {
+      await POST(`/agendamentos/${pagamento.id}/forma-pagamento`, { forma: forma === "PIX" ? "PIX" : "NA_CLINICA" });
+      fechar(true);
+    } catch (x) { setErro(x); } finally { setEnviando(false); }
+  }
   async function copiar() {
     try { await navigator.clipboard.writeText(chave); setCopiado(true); } catch { setCopiado(false); }
   }
 
   return (
-    <Modal open={aberto} onClose={fechar} title="Forma de pagamento" subtitle={pagamento ? `${pagamento.nome} · ${pagamento.quando}` : ""}>
+    <Modal open={aberto} onClose={() => fechar(false)} title="Forma de pagamento" subtitle={pagamento ? `${pagamento.nome} · ${pagamento.quando}` : ""}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div className="pagamento-opcoes">
           {[["CLINICA", "Dinheiro ou cartão", "Pague na recepção da clínica, no dia do atendimento."], ["PIX", "Pix", "Pague agora com o QR code ou a chave copia e cola."]].map(([k, t, d]) => (
@@ -49,8 +60,9 @@ export function PagamentoModal({ pagamento, onClose }) {
         )}
 
         <div className="aviso-vermelho"><Icon.Alert /> <span>{AVISO_SEM_DEVOLUCAO}</span></div>
+        <ErroBox erro={erro} />
         <ModalAcoes>
-          <Button type="button" disabled={!forma} onClick={fechar}>{forma === "PIX" ? "Já paguei" : "Concluir"}</Button>
+          <Button type="button" disabled={!forma} carregando={enviando} onClick={concluir}>{forma === "PIX" ? "Já paguei" : "Concluir"}</Button>
         </ModalAcoes>
       </div>
     </Modal>

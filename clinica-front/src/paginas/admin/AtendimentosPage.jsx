@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SeletorDia } from "../../componentes/agendamento";
-import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/basicos";
+import { Button, Carregando, Chip, ErroBox, ModChip, Vazio, PagamentoChip } from "../../componentes/basicos";
 import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell } from "./AdminShell";
@@ -90,7 +90,7 @@ function LinhaAtendimento({ a, setModal, presenca }) {
         {cancelado && <span className="muted" style={{ fontSize: 12 }}>Cancelado{a.motivo_cancelamento ? `: ${a.motivo_cancelamento}` : ""}</span>}
       </div>
       <div className="hora-tipo">
-        {a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
+        {a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}<PagamentoChip a={a} />
         {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
         {a.fixo_id && <Chip color="roxo">Fixo</Chip>}
       </div>
