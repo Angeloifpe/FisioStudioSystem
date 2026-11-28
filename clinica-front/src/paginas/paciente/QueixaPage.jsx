@@ -98,7 +98,7 @@ export function QueixaPage({ query }) {
         <div className="card col-side lateral-info" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <h3 style={{ fontSize: 22 }}>Como funciona</h3>
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-            {[["Sobre você", "Conte a queixa, quando começou e o diagnóstico, se houver."], ["Escolha o horário", "Veja os dias e horários livres para a avaliação inicial."], ["Avaliação na clínica", "Depois dela, a clínica libera seus agendamentos de fisioterapia e pilates."]].map(([t, d], i) => (
+            {[["Sobre você", "Conte a queixa, quando começou e o diagnóstico, se houver."], ["Escolha o horário", "Veja os dias e horários livres para a avaliação inicial."], ["Avaliação na clínica", "Após a avaliação, você será encaixada(o) em algum horário fixo."]].map(([t, d], i) => (
               <div key={t} style={{ display: "flex", gap: 14 }}>
                 <div className="passo-num" style={{ background: i === 0 ? "var(--primaria)" : "var(--lilas-claro)", color: i === 0 ? "#fff" : "var(--primaria)" }}>{i + 1}</div>
                 <div><p style={{ fontWeight: 600, fontSize: 15 }}>{t}</p><p className="muted" style={{ fontSize: 13 }}>{d}</p></div>
