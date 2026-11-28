@@ -44,6 +44,8 @@ export function PacienteInicioPage({ query }) {
     catch (x) { toast(x.message, true); } finally { setPedindo(false); }
   }
 
+  // Aulas experimentais de pilates marcadas (primeiro atendimento do pilates)
+  const expMarcadas = r.ativos.filter((a) => a.experimental);
   // "Próximo passo" conforme a situação e as liberações
   let passo = null;
   if (me && meus.dados) {
@@ -59,9 +61,11 @@ export function PacienteInicioPage({ query }) {
         : "Para fazer uma nova avaliação, peça à clínica. Ela libera e você marca pelo app.",
       botoes: me.nova_avaliacao_pedida_em ? [] : [<Button key="n" carregando={pedindo} onClick={pedirNovaAvaliacao}>Pedir nova avaliação</Button>],
     };
-    else if (r.avaliacoesAtivas.length && !me.liberado_pilates && !me.liberado_fisioterapia) passo = {
-      cor: "verde", titulo: "Sua avaliação está marcada",
-      texto: "Compareça no horário. Depois dela, a clínica libera a fisioterapia e você passa a agendar por aqui.",
+    else if ((r.avaliacoesAtivas.length || expMarcadas.length) && !me.liberado_pilates && !me.liberado_fisioterapia) passo = {
+      cor: "verde", rotulo: null,
+      titulo: r.avaliacoesAtivas.length && expMarcadas.length ? "Sua aula experimental e sua avaliação estão marcadas"
+        : expMarcadas.length ? "Sua aula experimental está marcada" : "Sua avaliação está marcada",
+      texto: "Compareça no horário. Se precisar cancelar, o valor da aula experimental e da avaliação não é devolvido, em qualquer momento. Após a avaliação, você será alocada(o) em um horário fixo.",
       botoes: [
         ...avaliaveis.map((m) => <Button key={m} variant="outline" size="sm" onClick={() => irAvaliar(m)}>Marcar também avaliação de {PARA[m]}</Button>),
         r.podeExperimental && <Button key="e" size="sm" variant="outline" onClick={() => ir("#/paciente/experimental")}>Marcar também aula experimental de pilates</Button>,
@@ -121,7 +125,7 @@ export function PacienteInicioPage({ query }) {
           {!meus.dados && meus.carregando && <div className="card"><Carregando /></div>}
           {passo && (
             <div className={`card passo-card passo-${passo.cor}`}>
-              <p className="eyebrow">{passo.rotulo || "PRÓXIMO PASSO"}</p>
+              {passo.rotulo !== null && <p className="eyebrow">{passo.rotulo || "PRÓXIMO PASSO"}</p>}
               <h2 style={{ fontSize: 26, margin: "4px 0 8px" }}>{passo.titulo}</h2>
               <p className="muted">{passo.texto}</p>
               {passo.botoes && passo.botoes.length > 0 && <div className="ag-acoes" style={{ marginTop: 16 }}>{passo.botoes}</div>}
@@ -167,6 +171,17 @@ export function PacienteInicioPage({ query }) {
           const sessoesFisio = r.ativos.filter((a) => a.modalidade === "FISIOTERAPIA");
           const cards = [];
           if (me?.liberado_pilates) cards.push(<HorariosFixosCard key="p" fixos={fixos.dados} carregando={fixos.carregando} onMudou={recarregar} />);
+          if (expMarcadas.length) cards.push(
+            <div key="ex" className="card fixos-card">
+              <h3 style={{ fontSize: 22 }}>Aula experimental de pilates</h3>
+              {expMarcadas.map((a) => (
+                <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+                  <div><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small></div>
+                  <AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={antecedencia} />
+                </div>
+              ))}
+            </div>,
+          );
           if (avalFisio.length) cards.push(
             <div key="af" className="card fixos-card">
               <h3 style={{ fontSize: 22 }}>Avaliação de fisioterapia</h3>
