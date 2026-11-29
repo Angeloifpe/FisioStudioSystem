@@ -4,7 +4,7 @@ import { Modal, ModalAcoes } from "../../componentes/Modal";
 import { Button, ErroBox } from "../../componentes/basicos";
 import { useApp } from "../../componentes/contexto";
 import { POST } from "../../servicos/api";
-import { VALOR_AVALIACAO_FISIO, VALOR_EXPERIMENTAL, fmtReais, linkWhatsApp } from "../../utils/constantes";
+import { VALOR_AVALIACAO_FISIO, VALOR_EXPERIMENTAL, WHATSAPP_EXIBICAO, WHATSAPP_NOME, fmtReais, linkWhatsApp } from "../../utils/constantes";
 
 /** Aviso mostrado ao marcar, pagar e cancelar: cita só o atendimento em questão. */
 export function avisoSemDevolucao(experimental) {
@@ -79,8 +79,8 @@ export function PagamentoModal({ pagamento, onClose }) {
               <p className="muted" style={{ fontSize: 12 }}>Simulação para demonstração: nenhum valor é cobrado.</p>
             </div>
             <div className="pix-instrucao">
-              <p><strong>Depois de pagar, envie o comprovante do Pix para a clínica pelo WhatsApp.</strong> Seu horário fica como <strong>Aguardando confirmação</strong> até a clínica conferir o pagamento; aí ele passa a <strong>Confirmado</strong>.</p>
-              <a className="btn btn-outline btn-sm" href={linkWhatsApp(msgWhats)} target="_blank" rel="noopener noreferrer">Enviar comprovante pelo WhatsApp</a>
+              <p><strong>Depois de pagar, envie o comprovante do Pix pelo WhatsApp para {WHATSAPP_NOME} ({WHATSAPP_EXIBICAO}).</strong> Seu horário fica como <strong>Aguardando confirmação</strong> até a clínica conferir o pagamento; aí ele passa a <strong>Confirmado</strong>.</p>
+              <a className="btn btn-outline btn-sm" href={linkWhatsApp(msgWhats)} target="_blank" rel="noopener noreferrer">Enviar comprovante para {WHATSAPP_NOME}</a>
             </div>
           </div>
         )}

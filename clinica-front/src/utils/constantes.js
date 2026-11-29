@@ -45,11 +45,10 @@ export const VALOR_EXPERIMENTAL = 200;
 export const VALOR_AVALIACAO_FISIO = 150;
 export const fmtReais = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-/**
- * WhatsApp da dona da clínica (só números, com DDI 55 e DDD), para o paciente
- * enviar o comprovante do Pix. TROQUE pelo número real.
- */
-export const WHATSAPP_CLINICA = "5581900000000";
+/** WhatsApp da clínica (só números, com DDI 55 e DDD), para o paciente enviar o comprovante do Pix. */
+export const WHATSAPP_CLINICA = "5587992102001";
+export const WHATSAPP_NOME = "Clínica FisioStudio";
+export const WHATSAPP_EXIBICAO = "(87) 99210-2001";
 export const linkWhatsApp = (texto) => `https://wa.me/${WHATSAPP_CLINICA}?text=${encodeURIComponent(texto)}`;
 
 /** Motivo gravado quando a clínica marca o primeiro atendimento como não pago. */

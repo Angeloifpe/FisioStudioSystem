@@ -4,7 +4,7 @@ import { CancelarModal } from "./CancelarModal";
 import { PagamentoModal, ehPrimeiroAtendimento } from "./PagamentoModal";
 import { RemarcarModal } from "./RemarcarModal";
 import { nomeAtendimento } from "./regras";
-import { PAGAMENTO_ESCOLHIDO, PARA, linkWhatsApp, nomeAvaliacao } from "../../utils/constantes";
+import { PAGAMENTO_ESCOLHIDO, PARA, WHATSAPP_NOME, linkWhatsApp, nomeAvaliacao } from "../../utils/constantes";
 import { fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando } from "../../utils/datas";
 
 // ---------- Ações de um atendimento do paciente ----------
@@ -32,7 +32,7 @@ export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 1440 }) {
         <Button size="sm" variant="text" onClick={() => setModal("pagamento")}>Pagar</Button>
       )}
       {a.aguardando_pagamento && a.pagamento_escolhido === "NA_CLINICA" && <span className="muted" style={{ fontSize: 12 }}>Pague na recepção da clínica para confirmar o horário.</span>}
-      {a.aguardando_pagamento && a.pagamento_escolhido === "PIX" && <a className="btn-text" style={{ fontSize: 13 }} href={linkWhatsApp(`Olá! Segue o comprovante do Pix do meu atendimento de ${fmtQuando(a.inicio)}.`)} target="_blank" rel="noopener noreferrer">Enviar comprovante pelo WhatsApp</a>}
+      {a.aguardando_pagamento && a.pagamento_escolhido === "PIX" && <a className="btn-text" style={{ fontSize: 13 }} href={linkWhatsApp(`Olá! Segue o comprovante do Pix do meu atendimento de ${fmtQuando(a.inicio)}.`)} target="_blank" rel="noopener noreferrer">Enviar comprovante para {WHATSAPP_NOME} (WhatsApp)</a>}
       {modal === "pagamento" && <PagamentoModal pagamento={{ id: a.id, experimental: a.experimental, nome: a.experimental ? "Aula experimental de pilates" : nomeAvaliacao(a.avaliacao_para), quando: fmtQuando(a.inicio) }} onClose={fechar} />}
       {modal === "cancelar" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} />}
       {modal === "remarcar-pilates" && <CancelarModal a={a} open onClose={fechar} antecedencia={antecedencia} remarcar />}
