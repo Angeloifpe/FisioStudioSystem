@@ -2,7 +2,7 @@
 //   node build.mjs          -> build de produção (minificado)
 //   node build.mjs --dev    -> modo desenvolvimento: recompila ao salvar e abre em http://localhost:5173
 import { build, context } from "esbuild";
-import { cpSync, rmSync, mkdirSync } from "node:fs";
+import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const dev = process.argv.includes("--dev");
 const opcoes = {
@@ -22,6 +22,12 @@ const opcoes = {
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist", { recursive: true });
 cpSync("public", "dist", { recursive: true });
+// Versão nos endereços do CSS e do JS: cada build novo é baixado (sem ficar preso no cache do navegador)
+const versao = Date.now().toString(36);
+const html = readFileSync("dist/index.html", "utf8")
+  .replace('href="assets/app.css"', `href="assets/app.css?v=${versao}"`)
+  .replace('src="assets/app.js"', `src="assets/app.js?v=${versao}"`);
+writeFileSync("dist/index.html", html);
 
 if (dev) {
   const ctx = await context(opcoes);

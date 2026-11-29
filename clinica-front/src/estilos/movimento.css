@@ -18,7 +18,7 @@ html{background:var(--creme);}
 body{background:transparent;}
 body::before{
   content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
-  background-image:var(--granulado);background-size:160px 160px;opacity:.11;
+  background-image:var(--granulado);background-size:160px 160px;opacity:.16;
 }
 /* Brilhos suaves que se deslocam bem devagar (sensação de movimento, sem distrair) */
 body::after{
@@ -118,6 +118,76 @@ input, select, textarea, .input-wrap{transition:border-color .2s var(--ease-suav
 .toast{animation:toast-sobe .45s var(--ease-mola);}
 @keyframes toast-sobe{from{opacity:0;transform:translate(-50%,18px) scale(.96);}to{opacity:1;transform:translate(-50%,0);}}
 .aviso-vermelho, .aviso-box, .ok-box{animation:aparecer .35s var(--ease-suave) backwards;}
+
+/* ---------- Telas com fundo ameixa: tela inicial, cadastro, carregamento ---------- */
+.hero, .split-side, .loading-screen.abertura{
+  background:
+    var(--granulado),
+    radial-gradient(60% 55% at 20% 15%, rgba(255,255,255,.10), transparent 70%),
+    radial-gradient(55% 50% at 85% 90%, rgba(75,42,69,.35), transparent 70%),
+    linear-gradient(135deg, #9a5f82 0%, var(--primaria) 50%, #6f3c5c 100%);
+  background-size:160px 160px, 100% 100%, 100% 100%, 100% 100%;
+  background-blend-mode:soft-light, normal, normal, normal;
+}
+/* Tela de troca de senha e outras telas divididas sem a lateral: textura do fundo */
+.split-main{position:relative;}
+
+/* ---------- Abertura da primeira tela ---------- */
+.hero .decor{animation:circulo-entra 1.2s var(--ease-suave) backwards, flutuar 14s ease-in-out 1.2s infinite alternate;}
+.hero .decor:nth-of-type(2){animation-delay:.15s, 1.35s;animation-duration:1.2s, 17s;}
+.hero .decor:nth-of-type(3){animation-delay:.3s, 1.5s;animation-duration:1.2s, 11s;}
+@keyframes circulo-entra{from{opacity:0;transform:scale(.6);}to{opacity:1;transform:none;}}
+@keyframes flutuar{from{transform:translate3d(0,0,0);}to{transform:translate3d(18px,-22px,0);}}
+
+/* Luzes suaves que passeiam pelo fundo */
+.hero-luz{position:absolute;border-radius:50%;pointer-events:none;z-index:1;filter:blur(40px);opacity:.55;}
+.hero-luz-1{width:340px;height:340px;left:8%;top:30%;background:radial-gradient(circle, rgba(255,214,190,.45), transparent 65%);animation:luz-1 18s ease-in-out infinite alternate;}
+.hero-luz-2{width:300px;height:300px;right:6%;top:12%;background:radial-gradient(circle, rgba(222,186,220,.5), transparent 65%);animation:luz-2 22s ease-in-out infinite alternate;}
+@keyframes luz-1{from{transform:translate3d(0,0,0);}to{transform:translate3d(120px,-60px,0);}}
+@keyframes luz-2{from{transform:translate3d(0,0,0);}to{transform:translate3d(-110px,80px,0);}}
+
+.hero-topo{animation:descer .7s var(--ease-suave) .1s backwards;}
+@keyframes descer{from{opacity:0;transform:translate3d(0,-18px,0);}to{opacity:1;transform:none;}}
+
+.hero-badge-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+.hero-badge{position:relative;z-index:1;animation:logo-entra 1s var(--ease-mola) .15s backwards;}
+@keyframes logo-entra{
+  0%{opacity:0;transform:scale(.55) rotate(-8deg);filter:blur(6px);}
+  60%{opacity:1;filter:blur(0);}
+  100%{opacity:1;transform:none;filter:none;}
+}
+.hero-anel{position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(255,255,255,.55);opacity:0;animation:anel 2.8s var(--ease-suave) 1s infinite;pointer-events:none;}
+.hero-anel-2{animation-delay:2.4s;}
+@keyframes anel{0%{opacity:.7;transform:scale(1);}100%{opacity:0;transform:scale(1.45);}}
+
+.hero-titulo{display:block;}
+.hero-palavra{display:inline-block;animation:palavra .8s var(--ease-suave) backwards;animation-delay:calc(.55s + var(--i) * .09s);}
+@keyframes palavra{from{opacity:0;transform:translate3d(0,26px,0);filter:blur(4px);}to{opacity:1;transform:none;filter:none;}}
+.hero p.sub{animation:entrar .8s var(--ease-suave) 1.05s backwards;}
+.hero-actions .btn{animation:botao-entra .7s var(--ease-mola) backwards;}
+.hero-actions .btn:nth-child(1){animation-delay:1.25s;}
+.hero-actions .btn:nth-child(2){animation-delay:1.37s;}
+@keyframes botao-entra{from{opacity:0;transform:translate3d(0,14px,0) scale(.94);}to{opacity:1;transform:none;}}
+.hero-services{animation:servicos 1.1s var(--ease-suave) 1.55s backwards;}
+@keyframes servicos{from{opacity:0;letter-spacing:6px;}to{opacity:.85;letter-spacing:1.5px;}}
+.hero-actions .btn-cream:not(:disabled):hover{transform:translate3d(0,-2px,0);box-shadow:0 12px 26px -12px rgba(0,0,0,.35);}
+.hero-actions .btn-outline-light:not(:disabled):hover{transform:translate3d(0,-2px,0);}
+
+/* Cadastro: lateral entra junto */
+.split-side > *{animation:entrar .6s var(--ease-suave) backwards;}
+.split-side > *:nth-child(2){animation-delay:.08s;}
+.split-side > *:nth-child(3){animation-delay:.16s;}
+.split-side > *:nth-child(n+4){animation-delay:.24s;}
+.split-side .decor{animation:circulo-entra 1.2s var(--ease-suave) backwards, flutuar 15s ease-in-out 1.2s infinite alternate;}
+.split-main > *{animation:entrar .6s var(--ease-suave) .12s backwards;}
+
+/* Tela de carregamento */
+.loading-screen.abertura{flex-direction:column;gap:18px;color:#fff;}
+.abertura-logo{position:relative;width:110px;height:110px;}
+.abertura-logo img{position:relative;z-index:1;width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 10px 30px rgba(0,0,0,.2);animation:respira 1.6s ease-in-out infinite alternate;}
+.abertura-logo .hero-anel{animation-delay:0s;animation-duration:1.8s;}
+.abertura-texto{font-family:'Fraunces',serif;font-size:22px;letter-spacing:1px;animation:entrar .7s var(--ease-suave) backwards;}
+@keyframes respira{from{transform:scale(.97);}to{transform:scale(1.03);}}
 
 /* ---------- Menos movimento, quando o sistema pedir ---------- */
 @media (prefers-reduced-motion: reduce){

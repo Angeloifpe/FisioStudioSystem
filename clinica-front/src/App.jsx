@@ -88,7 +88,7 @@ export function App() {
   let pagina;
   const [p0, p1, p2] = rota.partes;
   const logado = !!(sessao && me);
-  if (carregandoMe) pagina = <div className="loading-screen"><span className="spinner" style={{ marginRight: 12 }} />Carregando…</div>;
+  if (carregandoMe) pagina = <div className="loading-screen abertura"><div className="abertura-logo"><span className="hero-anel" aria-hidden="true" /><img src="img/logo-circular.png" alt="" /></div><span className="abertura-texto">FisioStudio</span></div>;
   else if (logado && me.trocar_senha) pagina = <TrocarSenhaObrigatoriaPage />;
   else if (!p0) pagina = logado ? <Redirecionar para={me.papel === "ADMIN" ? "#/admin" : "#/paciente"} /> : <HomePage />;
   else if (p0 === "cadastro") pagina = logado ? <Redirecionar para={me.papel === "PACIENTE" && me.queixa_registrada === false ? "#/paciente/queixa?proximo=avaliacao" : me.papel === "ADMIN" ? "#/admin" : "#/paciente"} /> : <CadastroPage />;

@@ -7,10 +7,14 @@ export function HomePage() {
   return (
     <div className="hero">
       <Decor variant="hero" />
-      <div className="container" style={{ position: "relative", zIndex: 2 }}><PublicTopbar /></div>
+      <span className="hero-luz hero-luz-1" aria-hidden="true" />
+      <span className="hero-luz hero-luz-2" aria-hidden="true" />
+      <div className="container hero-topo" style={{ position: "relative", zIndex: 2 }}><PublicTopbar /></div>
       <div className="hero-content">
-        <div className="hero-badge"><img src="img/logo-circular.png" alt="Amaria Emanuelle" /></div>
-        <h1 className="font-serif">Saúde e movimento em harmonia</h1>
+        <div className="hero-badge-wrap"><span className="hero-anel" aria-hidden="true" /><span className="hero-anel hero-anel-2" aria-hidden="true" /><div className="hero-badge"><img src="img/logo-circular.png" alt="Amaria Emanuelle" /></div></div>
+        <h1 className="font-serif hero-titulo" aria-label="Saúde e movimento em harmonia">
+          {"Saúde e movimento em harmonia".split(" ").map((p, i) => <span key={i} aria-hidden="true">{i > 0 && " "}<span className="hero-palavra" style={{ "--i": i }}>{p}</span></span>)}
+        </h1>
         <p className="sub">Fisioterapia e Pilates com atendimento humanizado. Agende e acompanhe tudo por aqui.</p>
         <div className="hero-actions">
           <Button variant="cream" size="lg" onClick={() => ir("#/cadastro")}>Criar minha conta</Button>
