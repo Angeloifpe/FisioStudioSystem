@@ -1,0 +1,125 @@
+/* =============================================================================
+   Textura e movimento
+   - Textura: granulado bem fino + brilhos suaves nas cores da clínica (fundo fixo)
+   - Movimento: entrada das telas em cascata, listas que aparecem em sequência,
+     respostas ao passar o mouse e janelas que abrem com escala suave
+   Só opacity/transform (leve para o navegador). Quem pede menos movimento no
+   sistema (prefers-reduced-motion) fica sem as animações.
+   ============================================================================= */
+
+:root{
+  --ease-suave: cubic-bezier(.22,.61,.36,1);
+  --ease-mola: cubic-bezier(.34,1.56,.64,1);
+  --granulado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .29 0 0 0 0 .16 0 0 0 0 .27 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* ---------- Fundo com textura ---------- */
+html{background:var(--creme);}
+body{background:transparent;}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background-image:var(--granulado);background-size:160px 160px;opacity:.05;
+}
+/* Brilhos suaves que se deslocam bem devagar (sensação de movimento, sem distrair) */
+body::after{
+  content:"";position:fixed;inset:-20%;z-index:-3;pointer-events:none;
+  background:
+    radial-gradient(38% 32% at 12% 8%, rgba(141,84,118,.10), transparent 70%),
+    radial-gradient(34% 30% at 92% 88%, rgba(158,109,156,.11), transparent 70%),
+    radial-gradient(28% 26% at 78% 18%, rgba(232,201,170,.16), transparent 70%);
+  animation:brilhos 38s ease-in-out infinite alternate;
+  will-change:transform;
+}
+@keyframes brilhos{
+  from{transform:translate3d(0,0,0) scale(1);}
+  to{transform:translate3d(-4%,3%,0) scale(1.06);}
+}
+
+/* Barra do topo: degradê leve com o mesmo granulado */
+.appbar{
+  background:
+    var(--granulado),
+    linear-gradient(115deg, #95597c 0%, var(--primaria) 45%, #7a4566 100%);
+  background-size:160px 160px, 100% 100%;
+  background-blend-mode:soft-light, normal;
+}
+.mobile-admin-nav{backdrop-filter:saturate(1.2) blur(6px);}
+
+/* Cards: sombra macia, um pouco mais de profundidade */
+.card{box-shadow:0 1px 2px rgba(75,42,69,.03), 0 8px 24px -14px rgba(75,42,69,.12);}
+
+/* ---------- Entrada das telas (cascata) ---------- */
+@keyframes entrar{
+  from{opacity:0;transform:translate3d(0,14px,0);}
+  to{opacity:1;transform:none;}
+}
+@keyframes aparecer{
+  from{opacity:0;transform:translate3d(0,6px,0);}
+  to{opacity:1;transform:none;}
+}
+.page-content > *{animation:entrar .5s var(--ease-suave) backwards;}
+.page-content > *:nth-child(2){animation-delay:.06s;}
+.page-content > *:nth-child(3){animation-delay:.12s;}
+.page-content > *:nth-child(4){animation-delay:.18s;}
+.page-content > *:nth-child(n+5){animation-delay:.22s;}
+/* Colunas e cards de dentro também chegam em sequência */
+.cols > .col, .cols > .col-side{animation:entrar .55s var(--ease-suave) backwards;}
+.cols > .col-side{animation-delay:.1s;}
+.metrics-row > *{animation:entrar .5s var(--ease-suave) backwards;}
+.metrics-row > *:nth-child(2){animation-delay:.05s;}
+.metrics-row > *:nth-child(3){animation-delay:.1s;}
+.metrics-row > *:nth-child(4){animation-delay:.15s;}
+.metrics-row > *:nth-child(n+5){animation-delay:.2s;}
+
+/* Linhas de listas e tabelas aparecem em sequência quando carregam */
+.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr, .tabela-horarios > *{
+  animation:aparecer .4s var(--ease-suave) backwards;
+}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(2){animation-delay:.03s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(3){animation-delay:.06s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(4){animation-delay:.09s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(5){animation-delay:.12s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(n+6){animation-delay:.15s;}
+
+/* ---------- Respostas ao toque e ao mouse ---------- */
+.btn{transition:transform .2s var(--ease-mola), box-shadow .2s var(--ease-suave), background-color .2s var(--ease-suave), border-color .2s, color .2s, opacity .2s;}
+.btn-primary:not(:disabled):hover{transform:translate3d(0,-1px,0);box-shadow:0 8px 18px -8px rgba(141,84,118,.55);}
+.btn-outline:not(:disabled):hover, .btn-danger-outline:not(:disabled):hover{transform:translate3d(0,-1px,0);}
+.btn:not(:disabled):active{transform:scale(.97);transition-duration:.08s;}
+.btn-text{transition:color .2s, opacity .2s;}
+
+.metric-link, .turma-btn, .slot-btn, .radio-card, .doc-tipo, .grade-chip, .chip{
+  transition:transform .22s var(--ease-mola), box-shadow .22s var(--ease-suave), background-color .2s, border-color .2s, color .2s;
+}
+.metric-link:hover{transform:translate3d(0,-3px,0);box-shadow:0 14px 28px -18px rgba(75,42,69,.35);}
+.turma-btn:not(:disabled):hover, .slot-btn:hover, .radio-card:hover{transform:translate3d(0,-2px,0);box-shadow:0 10px 20px -14px rgba(75,42,69,.35);}
+.slot-btn.selected, .turma-btn.selected, .radio-card.selected{animation:escolhido .35s var(--ease-mola);}
+@keyframes escolhido{0%{transform:scale(.96);}100%{transform:none;}}
+.cal-day{transition:background-color .2s var(--ease-suave), color .2s, transform .2s var(--ease-mola);}
+.cal-day.available:hover{transform:scale(1.06);}
+.cal-day.selected{animation:escolhido .35s var(--ease-mola);}
+
+.table tbody tr, .list-row, a.list-row, .horario-tr{transition:background-color .2s var(--ease-suave);}
+.appbar-tabs a{transition:color .2s, border-color .25s var(--ease-suave);}
+.appbar-tabs a:hover{color:#fff;}
+.tabs-sub button{transition:background-color .2s var(--ease-suave), color .2s, border-color .2s, transform .2s var(--ease-mola);}
+.tabs-sub button:active{transform:scale(.97);}
+input, select, textarea, .input-wrap{transition:border-color .2s var(--ease-suave), box-shadow .2s var(--ease-suave);}
+
+/* ---------- Janelas e avisos ---------- */
+.modal-overlay{animation:fundo-janela .25s var(--ease-suave);backdrop-filter:blur(3px);}
+.modal-box{animation:abrir-janela .38s var(--ease-mola);}
+@keyframes fundo-janela{from{opacity:0;}to{opacity:1;}}
+@keyframes abrir-janela{
+  from{opacity:0;transform:translate3d(0,16px,0) scale(.96);}
+  to{opacity:1;transform:none;}
+}
+.toast{animation:toast-sobe .45s var(--ease-mola);}
+@keyframes toast-sobe{from{opacity:0;transform:translate(-50%,18px) scale(.96);}to{opacity:1;transform:translate(-50%,0);}}
+.aviso-vermelho, .aviso-box, .ok-box{animation:aparecer .35s var(--ease-suave) backwards;}
+
+/* ---------- Menos movimento, quando o sistema pedir ---------- */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{animation:none!important;transition-duration:.01ms!important;}
+  body::after{animation:none;}
+}

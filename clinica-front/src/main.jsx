@@ -7,6 +7,7 @@ import "./estilos/painel.css";
 import "./estilos/responsivo-ajustes.css";
 import "./estilos/agenda.css";
 import "./estilos/documentos.css";
+import "./estilos/movimento.css";
 import "./estilos/escala.css";
 import "./escala";
 import { App } from "./App";
