@@ -47,9 +47,9 @@ pilatesRoutes.get('/fixos', async (req, res) => {
 
 /**
  * Fixa uma turma (dia_semana 1 = segunda ... 5 = sexta; hora "HH:MM").
- * O aluno fixa para si; a cliente informa paciente_id. Avisa o outro lado.
+ * Só a clínica fixa, troca ou desfaz turmas (o aluno pede a mudança a ela). Avisa o aluno.
  */
-pilatesRoutes.post('/fixos', async (req, res) => {
+pilatesRoutes.post('/fixos', somente('ADMIN'), async (req, res) => {
   const u = usuarioDe(req);
   const dados = z.object({
     dia_semana: z.coerce.number().int().min(1).max(5, 'A clínica funciona de segunda a sexta'),
@@ -72,7 +72,7 @@ pilatesRoutes.post('/fixos', async (req, res) => {
 });
 
 /** Desfaz o horário fixo e cancela as aulas futuras reservadas por ele. Avisa o outro lado. */
-pilatesRoutes.delete('/fixos/:id', async (req, res) => {
+pilatesRoutes.delete('/fixos/:id', somente('ADMIN'), async (req, res) => {
   const u = usuarioDe(req);
   const id = String(req.params.id);
   const fixo = await queryOne('SELECT paciente_id FROM pilates_fixos WHERE id = $1 AND ativo', [id]);
@@ -91,7 +91,7 @@ pilatesRoutes.delete('/fixos/:id', async (req, res) => {
  * (cancela as aulas futuras dele) e fixa o novo. Se o novo não puder ser fixado
  * (turma cheia, limite da semana...), nada muda. Avisa o outro lado.
  */
-pilatesRoutes.put('/fixos/:id', async (req, res) => {
+pilatesRoutes.put('/fixos/:id', somente('ADMIN'), async (req, res) => {
   const u = usuarioDe(req);
   const id = String(req.params.id);
   const dados = z.object({

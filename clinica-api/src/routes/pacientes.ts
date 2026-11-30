@@ -80,6 +80,8 @@ const edicaoSchema = z.object({
   /** Quanto dura a sessão de fisioterapia deste paciente (30 a 60 min, de 5 em 5). */
   duracao_fisioterapia_min: z.number().int().min(30, 'Mínimo de 30 minutos').max(60, 'Máximo de 60 minutos')
     .multipleOf(5, 'Use múltiplos de 5 minutos').optional(),
+  /** Aluno que não vem toda semana: marca aulas avulsas de pilates. */
+  pilates_flexivel: z.boolean().optional(),
 }).strict();
 
 /** Edita dados cadastrais (a situação muda só pelas rotas próprias). */

@@ -10,7 +10,7 @@ import { PacienteShell, PassosPaciente, chipPaciente } from "./PacienteShell";
 import { cap, regrasPaciente, textoPrazo } from "./regras";
 import { GET, POST } from "../../servicos/api";
 import { MOTIVO_SEM_PAGAMENTO, PARA } from "../../utils/constantes";
-import { DIA_SEMANA_API, addDias, chaveDia, fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando, segundaDaSemana } from "../../utils/datas";
+import { DIA_SEMANA_API, addDias, chaveDia, fmtDataBR, fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando, segundaDaSemana } from "../../utils/datas";
 import { primeiroNome } from "../../utils/formatos";
 
 // ---------- Início ----------
@@ -154,7 +154,7 @@ export function PacienteInicioPage({ query }) {
               {daSemana.length === 0 && <Vazio>{ehEstaSemana ? "Nenhum atendimento até domingo." : "Nenhum atendimento nesta semana."}</Vazio>}
               <div className="inicio-lista">
                 {daSemana.map((a) => (
-                  <ItemAtendimento key={a.id} a={a} acoes={<AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={cfg.dados?.antecedencia_aviso_falta_min ?? 1440} />} />
+                  <ItemAtendimento key={a.id} a={a} acoes={<AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={cfg.dados?.antecedencia_aviso_falta_min ?? 120} />} />
                 ))}
               </div>
             </div>
@@ -163,12 +163,12 @@ export function PacienteInicioPage({ query }) {
           {repos.dados && repos.dados.length > 0 && (
             <div className="card" ref={refRemarcacoes}>
               <div className="secao-titulo"><h3>Remarcações disponíveis</h3><Chip color="verde">{repos.dados.length}</Chip></div>
-              <p className="muted" style={{ fontSize: 14, marginBottom: 8 }}>Atendimentos cancelados com remarcação liberada. Escolha um novo horário da mesma modalidade.</p>
+              <p className="muted" style={{ fontSize: 14, marginBottom: 8 }}>Atendimentos cancelados com remarcação liberada. Escolha um novo horário da mesma modalidade. A remarcação não pode ser remarcada.</p>
               <div className="lista-simples">
                 {repos.dados.map((x) => (
                   <div key={x.id} className="list-row" style={{ flexWrap: "wrap" }}>
                     <ModChip mod={x.modalidade} />
-                    <span style={{ flex: 1, fontSize: 14 }}>Cancelado: {fmtQuando(x.cancelado_em_horario_de)}{x.motivo_cancelamento ? ` · ${x.motivo_cancelamento}` : ""}</span>
+                    <span style={{ flex: 1, fontSize: 14 }}>Cancelado: {fmtQuando(x.cancelado_em_horario_de)}{x.motivo_cancelamento ? ` · ${x.motivo_cancelamento}` : ""} · <strong>vale até {fmtDataBR(x.vale_ate)}</strong></span>
                     <Button size="sm" variant="outline" onClick={() => ir(`#/paciente/remarcar/${x.id}`)}>Escolher horário</Button>
                   </div>
                 ))}
@@ -177,11 +177,11 @@ export function PacienteInicioPage({ query }) {
           )}
         </div>
         {(() => {
-          const antecedencia = cfg.dados?.antecedencia_aviso_falta_min ?? 1440;
+          const antecedencia = cfg.dados?.antecedencia_aviso_falta_min ?? 120;
           const avalFisio = r.ativos.filter((a) => a.modalidade === "AVALIACAO" && (a.avaliacao_para === "FISIOTERAPIA" || a.avaliacao_para === "AMBAS"));
           const sessoesFisio = r.ativos.filter((a) => a.modalidade === "FISIOTERAPIA");
           const cards = [];
-          if (me?.liberado_pilates) cards.push(<HorariosFixosCard key="p" fixos={fixos.dados} carregando={fixos.carregando} onMudou={recarregar} />);
+          if (me?.liberado_pilates) cards.push(<HorariosFixosCard key="p" fixos={fixos.dados} carregando={fixos.carregando} flexivel={me.pilates_flexivel} />);
           if (expMarcadas.length) cards.push(
             <div key="ex" className="card fixos-card">
               <h3 style={{ fontSize: 22 }}>Aula experimental de pilates</h3>
@@ -224,7 +224,7 @@ export function PacienteInicioPage({ query }) {
               <h3 style={{ fontSize: 22 }}>Como funciona</h3>
               <PassosPaciente atual={passoAtual} />
               {me?.queixa_registrada && !r.encerrado && <a className="btn-text" href="#/paciente/queixa" style={{ alignSelf: "flex-start" }}>Ver ou editar minha queixa</a>}
-              <div className="aviso-vermelho"><Icon.Alert /> <span>Avisando a falta com {textoPrazo(antecedencia)} de antecedência, você ganha direito de remarcar e não paga pela consulta perdida.</span></div>
+              <div className="aviso-vermelho"><Icon.Alert /> <span>No pilates, avisando com {textoPrazo(antecedencia)} ou mais você ganha uma remarcação, válida por 30 dias. Na fisioterapia, a sessão conta como feita. Não há devolução nem desconto.</span></div>
             </div>
           );
         })()}

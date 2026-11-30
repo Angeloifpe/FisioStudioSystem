@@ -86,6 +86,7 @@ export function AdminPacienteDetalhePage({ id }) {
               <SituacaoChip situacao={p.situacao} />
               {p.liberado_pilates && <Chip color="roxo">Matriculado pilates</Chip>}
               {p.liberado_fisioterapia && <Chip color="azul">Matriculado fisioterapia</Chip>}
+              {p.pilates_flexivel && <Chip color="lilas">Pilates flexível</Chip>}
               {p.nova_avaliacao_bloqueada && <Chip color="amarelo">{p.nova_avaliacao_pedida_em ? "Pediu nova avaliação" : "Nova avaliação bloqueada"}</Chip>}
             </div>
           </div>
@@ -170,7 +171,7 @@ export function AdminPacienteDetalhePage({ id }) {
                   {horariosSemana.map((h) => (
                     <div key={h.chave} className="list-row">
                       <span style={{ flex: 1, fontSize: 14 }}><strong>{DIA_SEMANA_API[h.dia]} às {h.hora}</strong></span>
-                      {editandoHorarios && h.fixo && <Button size="sm" variant="text" onClick={() => setModal({ desfazer: h.fixo })}>Remover</Button>}
+                      {editandoHorarios && h.fixo && <><Button size="sm" variant="text" onClick={() => setModal({ trocar: h.fixo })}>Mudar</Button><Button size="sm" variant="text" onClick={() => setModal({ desfazer: h.fixo })}>Remover</Button></>}
                     </div>
                   ))}
                 </div>
@@ -231,6 +232,7 @@ export function AdminPacienteDetalhePage({ id }) {
         {modal === "editar" && <EditarPacienteModal p={p} onClose={fechar} />}
         {modal === "situacao" && <SituacaoModal p={p} onClose={fechar} />}
         {modal === "liberarAvaliacao" && <LiberarAvaliacaoModal p={p} onClose={fechar} />}
+        {modal?.trocar && <FixarTurmaAdminModal p={p} trocar={modal.trocar} onClose={fechar} />}
         {modal === "fixar" && <FixarTurmaAdminModal p={p} onClose={fechar} />}
         {modal?.desfazer && (
           <ModalAcao open onClose={fechar} title="Remover turma fixa" subtitle={`${DIA_SEMANA_API[modal.desfazer.dia_semana]} às ${modal.desfazer.hora}`} textoBotao="Remover" variante="danger-outline"

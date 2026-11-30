@@ -6,7 +6,7 @@ import { marcarFisio, useDiasDeFuncionamento, useOpcoesFisio } from "./Fisiotera
 import { GET, POST, qs } from "../../servicos/api";
 import { addDias, chaveDia, deChave, fmtDiaCurto, fmtDiaLongo, fmtHora, isoLocal } from "../../utils/datas";
 
-export function SeletorRemarcacao({ a, onEscolher, enviando, erro, textoBotao, aviso }) {
+export function SeletorRemarcacao({ a, onEscolher, enviando, erro, textoBotao, aviso, ate = null }) {
   const fisio = a.modalidade === "FISIOTERAPIA";
   const diaOrig = chaveDia(new Date(a.inicio));
   const [modo, setModo] = useState("carregando"); // carregando | pergunta | lista
@@ -20,7 +20,7 @@ export function SeletorRemarcacao({ a, onEscolher, enviando, erro, textoBotao, a
 
   // Pilates: só turmas que a clínica liberou para remarcação (aula experimental pode qualquer uma)
   const soTurmasDeRemarcacao = a.modalidade === "PILATES" && !a.experimental;
-  const livres = (horarios.dados || []).filter((h) => h.id !== a.horario_id && (!soTurmasDeRemarcacao || h.aceita_remarcacao !== false));
+  const livres = (horarios.dados || []).filter((h) => h.id !== a.horario_id && (!soTurmasDeRemarcacao || h.aceita_remarcacao !== false) && (!ate || chaveDia(new Date(h.inicio)) <= chaveDia(ate)));
   const diasOutros = useMemo(() => new Set(livres.map((h) => chaveDia(new Date(h.inicio)))), [horarios.dados]);
   const itensOutros = livres.filter((h) => dia && chaveDia(new Date(h.inicio)) === dia)
     .map((h) => ({ chave: h.id, tipo: "horario", horario_id: h.id, inicio: h.inicio, fim: h.fim, extra: h.capacidade > 1 ? `${h.vagas_restantes} vaga${h.vagas_restantes === 1 ? "" : "s"}` : null }));
@@ -61,7 +61,7 @@ export function SeletorRemarcacao({ a, onEscolher, enviando, erro, textoBotao, a
       {aviso}
       <p className="eyebrow">DIAS E HORÁRIOS DISPONÍVEIS</p>
       {!fisio && horarios.dados && livres.length === 0
-        ? <div className="aviso-box">Não há horários livres nos próximos 45 dias. A clínica abre novos horários com frequência; volte mais tarde ou fale com ela.</div>
+        ? <div className="aviso-box">Não há horários livres no período. A clínica abre novos horários com frequência; volte mais tarde ou fale com ela.</div>
         : <CalendarioMes disponiveis={diasDisp} selecionado={dia} onSelecionar={(k) => { setDia(k); setSel(null); }} carregando={fisio ? diasFisio.carregando : horarios.carregando} />}
       {dia && fisio && opFisio.carregando && <Carregando texto="Buscando horários livres..." />}
       {dia && !(fisio && opFisio.carregando) && (

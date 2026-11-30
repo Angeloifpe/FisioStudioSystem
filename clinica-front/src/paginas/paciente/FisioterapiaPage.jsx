@@ -46,7 +46,7 @@ export function useOpcoesFisio(dia, pacienteId) {
   }, [dia, pacienteId]);
 }
 
-export function EscolherInicioFisio({ onConfirmar, textoBotao, resumo, enviando, erro, pacienteId }) {
+export function EscolherInicioFisio({ onConfirmar, textoBotao, resumo, enviando, erro, pacienteId, ate = null }) {
   const dias = useDiasDeFuncionamento();
   const [dia, setDia] = useState(null);
   const op = useOpcoesFisio(dia, pacienteId);
@@ -57,7 +57,7 @@ export function EscolherInicioFisio({ onConfirmar, textoBotao, resumo, enviando,
     <div className="cols">
       <div className="col">
         <ErroBox erro={dias.erro} onTentar={dias.recarregar} />
-        <CalendarioMes disponiveis={dias.dados} selecionado={dia} onSelecionar={(k) => { setDia(k); setSel(null); }} carregando={dias.carregando} />
+        <CalendarioMes disponiveis={dias.dados && ate ? new Set([...dias.dados].filter((k) => k <= ate)) : dias.dados} selecionado={dia} onSelecionar={(k) => { setDia(k); setSel(null); }} carregando={dias.carregando} />
       </div>
       <div className="col-side" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {dia && op.carregando ? <div className="card"><Carregando texto="Buscando horários livres..." /></div> :

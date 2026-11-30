@@ -22,7 +22,7 @@ export function AdminShell({ ativa, children }) {
   const nome = me?.nome_completo || "Clínica";
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "var(--tela-h)" }}>
-      <AppBar nome={nome} tabs={ABAS_ADMIN} ativa={ativa} />
+      <AppBar nome={nome} tabs={ABAS_ADMIN} ativa={ativa} notificacoes />
       <div className="page-content container" style={{ flex: 1 }}>{children}</div>
       <NavInferior itens={ABAS_ADMIN} ativa={ativa} />
     </div>
@@ -33,7 +33,10 @@ export function AdminShell({ ativa, children }) {
 
 export function ChipPrazo({ a }) {
   if (a.status !== "CANCELADO" || a.cancelado_fora_do_prazo == null) return null;
-  return a.cancelado_fora_do_prazo ? <Chip color="vermelho">Fora do prazo · cobrar</Chip> : <Chip color="verde">No prazo</Chip>;
+  if (a.reposicao_liberada) return <Chip color="verde">Remarcação liberada</Chip>;
+  if (a.experimental || a.modalidade === "AVALIACAO") return <Chip color="cinza">Sem devolução</Chip>;
+  if (!a.cancelado_fora_do_prazo) return <Chip color="verde">No prazo</Chip>;
+  return <Chip color="vermelho">{a.modalidade === "FISIOTERAPIA" ? "Sessão feita" : "Aula dada"}</Chip>;
 }
 
 export function QueixaResumo({ queixa, inicio, diagnostico, semDiagnostico, compacto }) {

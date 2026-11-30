@@ -20,10 +20,12 @@ export function NovoHorarioModal({ open, onClose, diaInicial }) {
   const inicio = deChave(dia); inicio.setHours(h || 0, m || 0, 0, 0);
   const fim = new Date(inicio.getTime() + dur * 60000);
   const diaSemana = ((deChave(dia).getDay() + 6) % 7) + 1;
+  // Quarta à tarde a clínica não abre: só ela abre horários avulsos de fisioterapia
+  const quartaTarde = modalidade === "FISIOTERAPIA" && diaSemana === 3 && (h || 0) >= 12;
   const aulasDoDia = (grade.dados || []).find((g) => g.dia_semana === diaSemana)?.aulas || [];
   return (
     <ModalAcao open onClose={onClose} title="Novo horário" subtitle="Abra um horário na agenda. Ele precisa caber no horário de funcionamento do dia."
-      textoBotao="Abrir horário" acao={() => POST("/horarios", { modalidade, inicio: isoLocal(inicio), fim: isoLocal(fim) })}
+      textoBotao="Abrir horário" acao={() => POST("/horarios", { modalidade, inicio: isoLocal(inicio), fim: isoLocal(fim), ...(quartaTarde ? { excecao_funcionamento: true } : {}) })}
       sucesso={`Horário aberto: ${MOD[modalidade]} em ${fmtQuando(inicio)}.`}>
       <Field label="Atendimento" required>
         <select value={modalidade} onChange={(e) => setModalidade(e.target.value)}><option value="AVALIACAO">Avaliação</option><option value="FISIOTERAPIA">Fisioterapia</option><option value="PILATES">Pilates</option></select>
@@ -36,7 +38,8 @@ export function NovoHorarioModal({ open, onClose, diaInicial }) {
         </Field>
       </div>
       {modalidade === "PILATES" && <InfoBadge>Aula de pilates só nos horários da grade.{aulasDoDia.length ? ` Neste dia: ${aulasDoDia.map((a) => a.inicio).join(", ")}.` : " Não há aulas na grade neste dia."}</InfoBadge>}
-      {modalidade === "FISIOTERAPIA" && <InfoBadge>Fisioterapia não pode cair nas aulas da grade de pilates. O paciente também pode marcar sozinho só pelo início, sem a clínica abrir horário.</InfoBadge>}
+      {quartaTarde && <InfoBadge>Quarta à tarde a clínica não abre. Este horário de fisioterapia será uma exceção e aparece para os pacientes marcarem.</InfoBadge>}
+      {modalidade === "FISIOTERAPIA" && !quartaTarde && <InfoBadge>Fisioterapia não pode cair nas aulas da grade de pilates. O paciente também pode marcar sozinho só pelo início, sem a clínica abrir horário.</InfoBadge>}
     </ModalAcao>
   );
 }

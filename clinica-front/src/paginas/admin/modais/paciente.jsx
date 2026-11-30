@@ -3,16 +3,16 @@ import { Modal, ModalAcao, ModalAcoes } from "../../../componentes/Modal";
 import { Button, Carregando, Field } from "../../../componentes/basicos";
 import { fmtQuando } from "../../../utils/datas";
 import { useCarregar } from "../../../hooks/useCarregar";
-import { GET, PATCH, POST } from "../../../servicos/api";
+import { GET, PATCH, POST, PUT } from "../../../servicos/api";
 import { LIMITE_PILATES_SEMANA, SITUACAO } from "../../../utils/constantes";
 import { DIA_SEMANA_API } from "../../../utils/datas";
 
 export function EditarPacienteModal({ p, onClose }) {
-  const [f, setF] = useState({ nome_completo: p.nome_completo, telefone: p.telefone, endereco: p.endereco || "", data_nascimento: p.data_nascimento, duracao_fisioterapia_min: p.duracao_fisioterapia_min });
+  const [f, setF] = useState({ nome_completo: p.nome_completo, telefone: p.telefone, endereco: p.endereco || "", data_nascimento: p.data_nascimento, duracao_fisioterapia_min: p.duracao_fisioterapia_min, pilates_flexivel: !!p.pilates_flexivel });
   const up = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
     <ModalAcao open onClose={onClose} title="Editar dados do paciente" wide textoBotao="Salvar"
-      acao={() => PATCH(`/pacientes/${p.id}`, { nome_completo: f.nome_completo.trim(), telefone: f.telefone.replace(/\D/g, "") || f.telefone, endereco: f.endereco.trim() || null, data_nascimento: f.data_nascimento, duracao_fisioterapia_min: Number(f.duracao_fisioterapia_min) })}
+      acao={() => PATCH(`/pacientes/${p.id}`, { nome_completo: f.nome_completo.trim(), telefone: f.telefone.replace(/\D/g, "") || f.telefone, endereco: f.endereco.trim() || null, data_nascimento: f.data_nascimento, duracao_fisioterapia_min: Number(f.duracao_fisioterapia_min), pilates_flexivel: f.pilates_flexivel })}
       sucesso="Dados atualizados.">
       <Field label="Nome completo" required><input value={f.nome_completo} onChange={up("nome_completo")} /></Field>
       <div className="field-row">
@@ -23,6 +23,7 @@ export function EditarPacienteModal({ p, onClose }) {
       <Field label="Duração da sessão de fisioterapia" hint="De 30 a 60 minutos. O paciente escolhe só o início.">
         <select value={f.duracao_fisioterapia_min} onChange={up("duracao_fisioterapia_min")}>{[30, 35, 40, 45, 50, 55, 60].map((m) => <option key={m} value={m}>{m} min</option>)}</select>
       </Field>
+      <label className="checkbox-row"><input type="checkbox" checked={f.pilates_flexivel} onChange={(e) => setF((x) => ({ ...x, pilates_flexivel: e.target.checked }))} /><span>Pilates com horário flexível (não vem toda semana: marca aulas avulsas pelo app)</span></label>
     </ModalAcao>
   );
 }
@@ -115,23 +116,25 @@ export function LiberarAvaliacaoModal({ p, onClose }) {
   );
 }
 
-export function FixarTurmaAdminModal({ p, onClose }) {
+/** Fixa uma turma de pilates; com `trocar`, muda o horário fixo do aluno para outro. */
+export function FixarTurmaAdminModal({ p, trocar = null, onClose }) {
   const turmas = useCarregar(() => GET("/pilates/turmas"), []);
   const fixos = useCarregar(() => GET(`/pilates/fixos?paciente_id=${p.id}`), [p.id]);
   const [sel, setSel] = useState(null);
   const todas = turmas.dados || [];
-  const meus = fixos.dados || [];
+  const meus = (fixos.dados || []).filter((f) => f.id !== trocar?.id);
   const diasComTurma = new Set(meus.map((f) => f.dia_semana));
   const noLimite = meus.length >= LIMITE_PILATES_SEMANA;
   // Só aparecem as turmas que o aluno pode fixar: dia sem turma dele e com vaga em todas as aulas
-  const pode = (x) => !noLimite && !diasComTurma.has(x.dia_semana) && x.menor_vaga >= 1;
+  const ehAtual = (x) => trocar && x.dia_semana === trocar.dia_semana && x.hora === trocar.hora;
+  const pode = (x) => !ehAtual(x) && !noLimite && !diasComTurma.has(x.dia_semana) && x.menor_vaga >= 1;
   const dias = [1, 2, 3, 4, 5].filter((d) => todas.some((x) => x.dia_semana === d && pode(x)));
   const horas = [...new Set(todas.map((x) => x.hora))].sort();
   const t = sel && todas.find((x) => x.dia_semana === sel.dia && x.hora === sel.hora);
   const algumaLivre = todas.some(pode);
   return (
-    <ModalAcao open onClose={onClose} wide title="Fixar turma de pilates" subtitle={p.nome_completo} textoBotao="Fixar turma" desabilitar={!t}
-      acao={() => POST("/pilates/fixos", { paciente_id: p.id, dia_semana: t.dia_semana, hora: t.hora })} sucesso={(r) => `Turma fixada; ${r.aulas_reservadas} aula(s) reservada(s).`}>
+    <ModalAcao open onClose={onClose} wide title={trocar ? "Mudar horário fixo" : "Fixar turma de pilates"} subtitle={trocar ? `${p.nome_completo} · hoje: ${DIA_SEMANA_API[trocar.dia_semana]} às ${trocar.hora}` : p.nome_completo} textoBotao={trocar ? "Mudar horário" : "Fixar turma"} desabilitar={!t}
+      acao={() => (trocar ? PUT(`/pilates/fixos/${trocar.id}`, { dia_semana: t.dia_semana, hora: t.hora }) : POST("/pilates/fixos", { paciente_id: p.id, dia_semana: t.dia_semana, hora: t.hora }))} sucesso={(r) => `Turma fixada; ${r.aulas_reservadas} aula(s) reservada(s).`}>
       {(turmas.carregando || fixos.carregando) && !(turmas.dados && fixos.dados) ? <Carregando /> : (
         <>
           <p className="muted" style={{ fontSize: 13 }}>Até {LIMITE_PILATES_SEMANA} turmas por aluno, em dias diferentes. Aparecem só as turmas com vaga nos dias em que o aluno ainda não tem turma.</p>

@@ -127,7 +127,7 @@ authRoutes.get('/me', autenticar, async (req, res) => {
     `SELECT u.id, u.email, u.papel, u.foto_perfil,
             (u.senha_temporaria_expira_em IS NOT NULL) AS trocar_senha,
             p.id AS paciente_id, p.nome_completo, p.cpf, p.data_nascimento,
-            p.telefone, p.endereco, p.situacao, p.duracao_fisioterapia_min,
+            p.telefone, p.endereco, p.situacao, p.duracao_fisioterapia_min, p.pilates_flexivel,
             p.liberado_pilates, p.liberado_fisioterapia,
             p.nova_avaliacao_bloqueada, p.nova_avaliacao_pedida_em,
             EXISTS (SELECT 1 FROM queixas_pacientes q WHERE q.paciente_id = p.id) AS queixa_registrada

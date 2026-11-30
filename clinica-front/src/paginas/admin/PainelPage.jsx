@@ -57,7 +57,7 @@ export function AdminPainelPage() {
           <Metrica cor="var(--primaria)" rotulo="Atendimentos hoje" valor={atendAtivos.length} extra={`${realizados} já realizado${realizados === 1 ? "" : "s"}`} href="#/admin/atendimentos" />
           <Metrica cor="#3f7fa8" rotulo="Aguardando avaliação de fisioterapia" valor={d.aguardandoFisio.pacientes} extra={d.aguardandoFisio.naoPagos ? `${d.aguardandoFisio.naoPagos} não pago${d.aguardandoFisio.naoPagos === 1 ? "" : "s"}` : "todos pagos"} href="#/admin/pacientes?filtro=AVAL_FISIO" />
           <Metrica cor="#c98a2f" rotulo="Aguardando aula experimental" valor={d.aguardandoExp.pacientes} extra={d.aguardandoExp.naoPagos ? `${d.aguardandoExp.naoPagos} não pago${d.aguardandoExp.naoPagos === 1 ? "" : "s"}` : "todos pagos"} href="#/admin/pacientes?filtro=EXPERIMENTAL" />
-          <Metrica cor="#c98a2f" rotulo="Cancelamentos desta semana" valor={d.cancelados.length} extra={`${d.cancelados.filter((c) => c.cancelado_fora_do_prazo).length} fora do prazo`} href="#/admin/pedidos" />
+          <Metrica cor="#c98a2f" rotulo="Cancelamentos desta semana" valor={d.cancelados.length} extra={`${d.cancelados.filter((c) => c.cancelado_fora_do_prazo).length} contam como dados`} href="#/admin/pedidos" />
           <Metrica cor="#6b3a5c" rotulo="Remarcações desta semana" valor={remarcados} extra={remarcados === 1 ? "remarcada" : "remarcadas"} href="#/admin/pedidos" />
         </div>
         <div className="card painel-card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>

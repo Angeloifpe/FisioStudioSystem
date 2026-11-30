@@ -707,15 +707,16 @@ BEGIN
   INSERT INTO agendamentos (paciente_id, horario_id) VALUES (v_p[5], h_av);
   RAISE NOTICE 'OK - aluno de outra turma ocupa a vaga liberada';
 
-  -- Remarcação em outra turma; desmarcar a reposição a tempo devolve o direito
+  -- Remarcação em outra turma; a reposição não pode ser remarcada (033)
   SELECT id INTO h_av2 FROM horarios WHERE modalidade = 'PILATES' AND inicio = '2099-03-24 16:00-03';
   INSERT INTO agendamentos (paciente_id, horario_id, reposicao_de) VALUES (v_p9, h_av2, a_av) RETURNING id INTO a_rep;
-  PERFORM pg_temp.confere(fn_avisar_falta_pilates(a_rep, v_p9), 'aviso na reposição com antecedência devolve a reposição');
-  PERFORM pg_temp.confere((SELECT reposicao_liberada FROM agendamentos WHERE id = a_av)
-    AND NOT (SELECT reposicao_liberada FROM agendamentos WHERE id = a_rep),
-    'reposição desmarcada com 30 min ou mais devolve a reposição (018)');
-  INSERT INTO agendamentos (paciente_id, horario_id, reposicao_de) VALUES (v_p9, h_av2, a_av);
-  RAISE NOTICE 'OK - a reposição desmarcada a tempo pode ser usada de novo';
+  PERFORM pg_temp.confere(NOT fn_avisar_falta_pilates(a_rep, v_p9), 'reposição desmarcada com antecedência não gera nova remarcação (033)');
+  PERFORM pg_temp.confere(NOT (SELECT reposicao_liberada FROM agendamentos WHERE id = a_av)
+    AND (SELECT NOT reposicao_liberada AND cancelado_fora_do_prazo FROM agendamentos WHERE id = a_rep),
+    'reposição desmarcada conta como dada e o direito acaba (033)');
+  PERFORM pg_temp.espera_erro(
+    format('INSERT INTO agendamentos (paciente_id, horario_id, reposicao_de) VALUES (%L, %L, %L)', v_p9, h_av2, a_av),
+    'Reposição não liberada', 'reposição desmarcada não pode ser usada de novo (033)');
 
   PERFORM pg_temp.espera_erro(
     format('SELECT fn_avisar_falta_pilates(%L, %L)', a_rem_paga, v_p7),
@@ -858,6 +859,60 @@ BEGIN
     (SELECT situacao = 'LIBERADO' AND liberado_pilates AND NOT nova_avaliacao_bloqueada FROM pacientes WHERE id = v_p11)
     AND EXISTS (SELECT 1 FROM notificacoes WHERE paciente_id = v_p11 AND tipo = 'NOVA_AVALIACAO_LIBERADA'),
     'clínica libera: paciente marca a nova avaliação e continua no pilates');
+
+  -- ---------------- Regras de remarcação da clínica (033) ----------------
+  PERFORM pg_temp.confere((SELECT antecedencia_aviso_falta_min FROM config_clinica) = 120, 'prazo mínimo de 2 horas');
+  UPDATE pacientes SET liberado_fisioterapia = TRUE WHERE id = v_p11;
+  a_av := fn_agendar_fisioterapia(v_p11, '2099-04-14 10:00-03', 30);
+  PERFORM pg_temp.confere(NOT fn_cancelar_pelo_paciente(a_av, v_p11), 'fisioterapia cancelada com antecedência não é isenta');
+  PERFORM pg_temp.confere((SELECT cancelado_fora_do_prazo AND NOT reposicao_liberada FROM agendamentos WHERE id = a_av),
+    'fisioterapia cancelada conta como sessão feita');
+  PERFORM pg_temp.espera_erro(
+    format('SELECT fn_agendar_fisioterapia(%L, %L, 30, %L)', v_p11, '2099-04-14 10:00-03', a_av),
+    'Reposição não liberada', 'fisioterapia cancelada não tem remarcação sem a clínica liberar');
+  PERFORM fn_liberar_remarcacao(a_av);
+  PERFORM pg_temp.confere((SELECT reposicao_liberada AND NOT cancelado_fora_do_prazo FROM agendamentos WHERE id = a_av),
+    'com justificativa, a clínica libera a remarcação sem cobrança');
+  PERFORM pg_temp.espera_erro(format('SELECT fn_liberar_remarcacao(%L)', a_av), 'conta como dado', 'liberar de novo é recusado');
+  PERFORM pg_temp.espera_erro(
+    format('SELECT fn_agendar_fisioterapia(%L, %L, 30, %L)', v_p11, '2099-05-19 10:00-03', a_av),
+    'vale por 30 dias', 'remarcação depois de 30 dias é recusada');
+  a_rep := fn_agendar_fisioterapia(v_p11, '2099-05-12 10:00-03', 30, a_av);
+  RAISE NOTICE 'OK - remarcação dentro de 30 dias é aceita';
+  PERFORM fn_cancelar_pelo_paciente(a_rep, v_p11);
+  PERFORM pg_temp.confere(NOT (SELECT reposicao_liberada FROM agendamentos WHERE id = a_av),
+    'remarcação de fisioterapia cancelada não pode ser usada de novo');
+  a_av := fn_agendar_fisioterapia(v_p11, '2099-04-21 10:00-03', 30);
+  a_rep := fn_remarcar_pelo_paciente(a_av, v_p11, NULL, '2099-04-28 10:00-03');
+  PERFORM pg_temp.confere((SELECT cancelado_fora_do_prazo FROM agendamentos WHERE id = a_av),
+    'remarcar fisioterapia: a sessão anterior conta como feita');
+  PERFORM pg_temp.espera_erro(format('SELECT fn_liberar_remarcacao(%L)', a_av), 'já foi remarcado', 'sessão já remarcada não é liberada');
+
+  -- Avaliação: cancelar e marcar outra não leva o pagamento; remarcar leva
+  SELECT id INTO a_av FROM agendamentos WHERE paciente_id = v_p11 AND horario_id = h_b3;
+  UPDATE agendamentos SET pagamento_escolhido = 'PIX', pagamento_confirmado_em = now() WHERE id = a_av;
+  INSERT INTO horarios (modalidade, inicio, fim) VALUES ('AVALIACAO', '2099-04-15 07:00-03', '2099-04-15 08:00-03') RETURNING id INTO h_b1;
+  UPDATE pacientes SET liberado_fisioterapia = FALSE WHERE id = v_p11;
+  a_rep := fn_remarcar_agendamento(a_av, h_b1, v_admin);
+  PERFORM pg_temp.confere((SELECT pagamento_confirmado_em IS NOT NULL AND avaliacao_para = 'FISIOTERAPIA' FROM agendamentos WHERE id = a_rep),
+    'remarcar pela clínica mantém o pagamento e para qual modalidade é a avaliação');
+  PERFORM fn_cancelar_pelo_paciente(a_rep, v_p11);
+  INSERT INTO horarios (modalidade, inicio, fim) VALUES ('AVALIACAO', '2099-04-22 07:00-03', '2099-04-22 08:00-03') RETURNING id INTO h_b2;
+  INSERT INTO agendamentos (paciente_id, horario_id, avaliacao_para, remarcado_de) VALUES (v_p11, h_b2, 'FISIOTERAPIA', a_rep) RETURNING id INTO a_av;
+  PERFORM pg_temp.confere((SELECT pagamento_confirmado_em IS NULL FROM agendamentos WHERE id = a_av),
+    'avaliação cancelada não passa o pagamento para a próxima (sem devolução)');
+
+  -- Quarta à tarde: só a clínica abre, e só fisioterapia
+  PERFORM pg_temp.espera_erro(
+    $q$INSERT INTO horarios (modalidade, inicio, fim) VALUES ('FISIOTERAPIA', '2099-04-15 15:00-03', '2099-04-15 15:30-03')$q$,
+    'Fora do horário de funcionamento', 'quarta à tarde continua fechada');
+  PERFORM pg_temp.espera_erro(
+    $q$INSERT INTO horarios (modalidade, inicio, fim, excecao_funcionamento) VALUES ('AVALIACAO', '2099-04-15 15:00-03', '2099-04-15 16:00-03', TRUE)$q$,
+    'quarta-feira à tarde', 'exceção vale só para fisioterapia');
+  INSERT INTO horarios (modalidade, inicio, fim, excecao_funcionamento) VALUES ('FISIOTERAPIA', '2099-04-15 15:00-03', '2099-04-15 15:30-03', TRUE) RETURNING id INTO h_b3;
+  UPDATE pacientes SET liberado_fisioterapia = TRUE WHERE id = v_p11;
+  INSERT INTO agendamentos (paciente_id, horario_id) VALUES (v_p11, h_b3);
+  RAISE NOTICE 'OK - fisioterapia na quarta à tarde no horário aberto pela clínica';
 
   -- ---------------- Registro de atendimento ----------------
   INSERT INTO registros_atendimento (paciente_id, data_atendimento, observacoes, criado_por)

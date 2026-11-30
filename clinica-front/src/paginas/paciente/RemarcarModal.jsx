@@ -2,7 +2,7 @@ import { Icon } from "../../componentes/Icon";
 import { Modal } from "../../componentes/Modal";
 import { useApp } from "../../componentes/contexto";
 import { useEnviar } from "./EscolherHorario";
-import { cap, descAtendimento, nomeAtendimento, prazoCurto, textoPrazo } from "./regras";
+import { cap, descAtendimento, nomeAtendimento, textoPrazo } from "./regras";
 import { SeletorRemarcacao, corpoRemarcar } from "./remarcacao";
 import { POST } from "../../servicos/api";
 import { fmtQuando } from "../../utils/datas";
@@ -11,20 +11,20 @@ export function RemarcarModal({ a, open, onClose, antecedencia }) {
   const { toast } = useApp();
   const env = useEnviar();
   const nome = nomeAtendimento(a);
-  const noPrazo = (new Date(a.inicio) - new Date()) / 60000 >= antecedencia;
+  const fisio = a.modalidade === "FISIOTERAPIA";
   async function remarcar(x) {
     const r = await env.enviar(() => POST(`/agendamentos/${a.id}/remarcar-paciente`, corpoRemarcar(x)));
     if (r) {
-      toast(noPrazo ? `${cap(nome)} remarcada para ${fmtQuando(r.inicio)}.` : `Remarcado para ${fmtQuando(r.inicio)}. Fora do prazo de ${prazoCurto(antecedencia)}: a ${nome} anterior será cobrada.`);
+      toast(fisio ? `Nova sessão marcada para ${fmtQuando(r.inicio)}. A anterior conta como feita.` : `${cap(nome)} remarcada para ${fmtQuando(r.inicio)}.`);
       onClose(true);
     }
   }
   return (
     <Modal open={open} onClose={() => onClose(false)} title={`Remarcar ${nome}`} subtitle={descAtendimento(a)} wide>
-      <SeletorRemarcacao a={a} onEscolher={remarcar} enviando={env.enviando} erro={env.erro} textoBotao={`Remarcar ${nome}`}
-        aviso={noPrazo
-          ? <div className="ok-box">Você está remarcando com mais de {textoPrazo(antecedencia)} de antecedência: sem cobrança.</div>
-          : <div className="aviso-vermelho"><Icon.Alert /> <span><strong>Remarcação fora do prazo de {prazoCurto(antecedencia)}: o valor da {nome} atual será cobrado.</strong></span></div>} />
+      <SeletorRemarcacao a={a} onEscolher={remarcar} enviando={env.enviando} erro={env.erro} textoBotao={fisio ? "Marcar nova sessão (paga)" : `Remarcar ${nome}`}
+        aviso={fisio
+          ? <div className="aviso-vermelho"><Icon.Alert /> <span><strong>A remarcação da fisioterapia é paga.</strong> A sessão atual conta como feita e a nova é cobrada. Se tiver uma justificativa, fale com a clínica antes.</span></div>
+          : <div className="ok-box">O pagamento feito vale para o novo horário. Só é possível remarcar até {textoPrazo(antecedencia)} antes.</div>} />
     </Modal>
   );
 }

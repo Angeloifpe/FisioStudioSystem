@@ -139,6 +139,7 @@ agendamentosRoutes.post('/fisioterapia/pela-clinica', somente('ADMIN'), async (r
     duracao_min: z.number().int().min(30).max(60).optional(),
   }).parse(req.body);
   const agendamento = await transacao(async (c) => {
+    await c.query("SELECT set_config('fisio.pela_clinica', 'on', true)");
     const r = await c.query('SELECT fn_agendar_fisioterapia($1, $2, $3, $4) AS id', [
       dados.paciente_id, dados.inicio, dados.duracao_min ?? null, dados.reposicao_de ?? null,
     ]);
@@ -165,16 +166,21 @@ agendamentosRoutes.post('/', somente('PACIENTE'), async (req, res) => {
   // Pilates não tem aula avulsa para o aluno: antes ele escolhe os dias e
   // horários fixos (as aulas das turmas são reservadas sozinhas); outra aula,
   // só usando uma remarcação
+  // Aula experimental e avaliação são pagas antes: a forma de pagamento vem junto
+  if ((dados.experimental || dados.avaliacao_para) && !dados.forma_pagamento) {
+    throw new ErroHttp(400, 'Escolha a forma de pagamento');
+  }
   if (!dados.experimental && !dados.reposicao_de) {
     const r = await queryOne<{ pilates: boolean; matriculado: boolean }>(
-      `SELECT (SELECT modalidade = 'PILATES' FROM horarios WHERE id = $1) AS pilates,
+      `SELECT (SELECT modalidade = 'PILATES' FROM horarios WHERE id = $1)
+                AND NOT (SELECT pilates_flexivel FROM pacientes WHERE id = $2) AS pilates,
               EXISTS (SELECT 1 FROM pilates_fixos WHERE paciente_id = $2 AND ativo) AS matriculado`,
       [dados.horario_id, pacienteId],
     );
     if (r?.pilates) {
       throw new ErroHttp(422, r.matriculado
         ? 'Você é matriculado(a) em turmas fixas: suas aulas já estão reservadas. Para outra aula, use uma remarcação.'
-        : 'Antes de marcar aulas de pilates, escolha seus dias e horários fixos. Você pode mudar depois.');
+        : 'A clínica ainda vai definir seus dias e horários fixos de pilates.');
     }
   }
 
@@ -209,12 +215,15 @@ agendamentosRoutes.get('/meus', somente('PACIENTE'), async (req, res) => {
  */
 agendamentosRoutes.get('/reposicoes-disponiveis', somente('PACIENTE'), async (req, res) => {
   const reposicoes = await query(
-    `SELECT a.id, h.modalidade, h.inicio AS cancelado_em_horario_de, a.motivo_cancelamento
+    `SELECT a.id, h.modalidade, h.inicio AS cancelado_em_horario_de, a.motivo_cancelamento,
+            to_char((h.inicio AT TIME ZONE 'America/Sao_Paulo')::date + 30, 'YYYY-MM-DD') AS vale_ate
        FROM agendamentos a
        JOIN horarios h ON h.id = a.horario_id
       WHERE a.paciente_id = $1
         AND a.status = 'CANCELADO'
         AND a.reposicao_liberada
+        -- A remarcação vale por 30 dias a partir da aula ou sessão perdida
+        AND (h.inicio AT TIME ZONE 'America/Sao_Paulo')::date + 30 >= (now() AT TIME ZONE 'America/Sao_Paulo')::date
         AND NOT EXISTS (
           SELECT 1 FROM agendamentos r
            WHERE r.reposicao_de = a.id AND r.status <> 'CANCELADO'
@@ -254,9 +263,10 @@ agendamentosRoutes.post('/:id/confirmar-presenca', somente('PACIENTE'), async (r
 
 /**
  * Paciente cancela o atendimento (sem esperar a decisão da cliente).
- * - Dentro do prazo (24 h por padrão): cancelado sem cobrança; no pilates regular
- *   ainda gera a remarcação.
- * - Fora do prazo: cancelado e a consulta é cobrada (conta como dada).
+ * - Pilates: com 2 h ou mais (config) gera a remarcação, válida por 30 dias; com
+ *   menos, ou se já era reposição, a aula conta como dada.
+ * - Fisioterapia: conta sempre como sessão feita.
+ * - Avaliação e aula experimental: sem devolução do valor.
  * A resposta traz no_prazo e, no pilates, remarcacao_liberada. A cliente é
  * avisada e vê o cancelamento (dentro/fora do prazo) em "Pedidos".
  */
@@ -387,6 +397,16 @@ agendamentosRoutes.post('/:id/desfazer-pagamento', somente('ADMIN'), async (req,
   const id = String(req.params.id);
   const agendamento = await transacao(async (c) => {
     await c.query('SELECT fn_desfazer_pagamento($1)', [id]);
+    return buscarAgendamento(c, id);
+  });
+  res.json(agendamento);
+});
+
+/** Clínica aceita a justificativa: libera a remarcação sem cobrança (30 dias da data original). */
+agendamentosRoutes.post('/:id/liberar-remarcacao', somente('ADMIN'), async (req, res) => {
+  const id = String(req.params.id);
+  const agendamento = await transacao(async (c) => {
+    await c.query('SELECT fn_liberar_remarcacao($1)', [id]);
     return buscarAgendamento(c, id);
   });
   res.json(agendamento);

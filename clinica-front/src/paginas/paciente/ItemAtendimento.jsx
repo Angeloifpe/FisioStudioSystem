@@ -8,7 +8,7 @@ import { PAGAMENTO_ESCOLHIDO, PARA, WHATSAPP_NOME, linkWhatsApp, nomeAvaliacao }
 import { fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando } from "../../utils/datas";
 
 // ---------- Ações de um atendimento do paciente ----------
-export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 1440 }) {
+export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 120 }) {
   const [modal, setModal] = useState(null);
   const futuro = new Date(a.inicio) > new Date();
   const emAndamento = new Date(a.fim) > new Date();
@@ -17,12 +17,13 @@ export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 1440 }) {
   const pago = a.experimental && a.pago_em;
   const noPrazo = (new Date(a.inicio) - new Date()) / 60000 >= antecedencia;
   const fechar = (mudou) => { setModal(null); if (mudou && onMudou) onMudou(); };
-  const podeRemarcar = futuro && !pago && (!pilatesRegular || noPrazo);
+  // Reposição não é remarcada; com menos de 2 h só a fisioterapia (paga) ainda pode
+  const podeRemarcar = futuro && !pago && !(pilatesRegular && a.reposicao_de) && (a.modalidade === "FISIOTERAPIA" || noPrazo);
 
   return (
     <div className="ag-acoes">
       {a.status === "AGENDADO" && podeRemarcar && (
-        <Button size="sm" variant="outline" onClick={() => setModal(pilatesRegular ? "remarcar-pilates" : "remarcar")}>Remarcar {nome}</Button>
+        <Button size="sm" variant="outline" onClick={() => setModal(pilatesRegular ? "remarcar-pilates" : "remarcar")}>{a.modalidade === "FISIOTERAPIA" ? "Remarcar (paga)" : `Remarcar ${nome}`}</Button>
       )}
       {a.status === "AGENDADO" && emAndamento && !pago && (
         <Button size="sm" variant="text" onClick={() => setModal("cancelar")}>Cancelar {nome}</Button>

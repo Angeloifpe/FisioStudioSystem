@@ -15,6 +15,7 @@ import { ContaPage } from "./paginas/conta/ContaPage";
 import { TrocarSenhaObrigatoriaPage } from "./paginas/conta/TrocarSenhaObrigatoriaPage";
 import { AvaliacaoPage } from "./paginas/paciente/AvaliacaoPage";
 import { ExperimentalPage } from "./paginas/paciente/ExperimentalPage";
+import { AulaPilatesPage } from "./paginas/paciente/AulaPilatesPage";
 import { FisioterapiaPage } from "./paginas/paciente/FisioterapiaPage";
 import { PacienteInicioPage } from "./paginas/paciente/InicioPage";
 import { QueixaPage } from "./paginas/paciente/QueixaPage";
@@ -101,6 +102,7 @@ export function App() {
     else if (p1 === "avaliacao") pagina = <AvaliacaoPage query={rota.query} />;
     else if (p1 === "experimental") pagina = <ExperimentalPage />;
     else if (p1 === "fisioterapia") pagina = <FisioterapiaPage />;
+    else if (p1 === "aula") pagina = <AulaPilatesPage />;
     // "Pilates" e "Meus horários" saíram: tudo fica na Home
     else if (p1 === "pilates" || p1 === "historico") pagina = <Redirecionar para="#/paciente" />;
     else if (p1 === "remarcar" && p2) pagina = <RemarcarPage id={p2} />;

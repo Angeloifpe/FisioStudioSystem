@@ -33,7 +33,8 @@ horariosRoutes.get('/', async (req, res) => {
         AND ($2::timestamptz IS NULL OR inicio < $2)
         AND ($3::modalidade IS NULL OR modalidade = $3)
         AND id IN (SELECT id FROM horarios WHERE NOT cancelado)
-        AND ($4 OR (NOT bloqueado AND vagas_restantes > 0 AND fn_dentro_do_funcionamento(inicio, fim)))
+        AND ($4 OR (NOT bloqueado AND vagas_restantes > 0
+                    AND (fn_dentro_do_funcionamento(inicio, fim) OR id IN (SELECT id FROM horarios WHERE excecao_funcionamento))))
       ORDER BY inicio`,
     [filtros.de ?? null, filtros.ate ?? null, filtros.modalidade ?? null, admin],
   );
@@ -98,6 +99,8 @@ const novoHorario = z.object({
   modalidade: z.enum(modalidades),
   inicio: dataHora,
   fim: dataHora,
+  /** Fisioterapia na quarta à tarde, com a clínica fechada (só a clínica abre). */
+  excecao_funcionamento: z.boolean().default(false),
 });
 
 /** Cliente abre um ou vários horários de uma vez. */
@@ -106,10 +109,10 @@ horariosRoutes.post('/', somente('ADMIN'), async (req, res) => {
   const itens = Array.isArray(lista) ? lista : [lista];
 
   const criados = await query(
-    `INSERT INTO horarios (modalidade, inicio, fim)
-     SELECT * FROM unnest($1::modalidade[], $2::timestamptz[], $3::timestamptz[])
+    `INSERT INTO horarios (modalidade, inicio, fim, excecao_funcionamento)
+     SELECT * FROM unnest($1::modalidade[], $2::timestamptz[], $3::timestamptz[], $4::boolean[])
      RETURNING id, modalidade, inicio, fim, capacidade, bloqueado`,
-    [itens.map((i) => i.modalidade), itens.map((i) => i.inicio), itens.map((i) => i.fim)],
+    [itens.map((i) => i.modalidade), itens.map((i) => i.inicio), itens.map((i) => i.fim), itens.map((i) => i.excecao_funcionamento)],
   );
   res.status(201).json(Array.isArray(lista) ? criados : criados[0]);
 });
