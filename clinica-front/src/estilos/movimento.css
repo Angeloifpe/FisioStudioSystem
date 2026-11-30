@@ -150,6 +150,11 @@ input, select, textarea, .input-wrap{transition:border-color .2s var(--ease-suav
 @keyframes descer{from{opacity:0;transform:translate3d(0,-18px,0);}to{opacity:1;transform:none;}}
 
 .hero-badge-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+/* Espaço até o título: o anel cresce além da logo e não pode encostar no texto */
+.hero-badge-wrap{margin-bottom:36px;}
+:where(.alt-800) .hero-badge-wrap{margin-bottom:30px;}
+@media (min-width:641px){:where(.alt-1000) .hero-content{padding-top:16px;padding-bottom:16px;}}
+@media (max-width:640px){.hero-badge-wrap{margin-bottom:24px;}}
 .hero-badge{position:relative;z-index:1;animation:logo-entra 1s var(--ease-mola) .15s backwards;}
 @keyframes logo-entra{
   0%{opacity:0;transform:scale(.55) rotate(-8deg);filter:blur(6px);}
