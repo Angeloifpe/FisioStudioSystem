@@ -57,9 +57,9 @@
 /* Painel (computador): o card "Atendimentos de hoje" ocupa a altura que sobra na tela;
    a lista rola por dentro e a página não rola (com ou sem atendimentos) */
 @media (min-width:901px){
-  .card.painel-card{height:calc(var(--tela-h) - 406px);min-height:220px;}
-  :where(.alt-1000) .card.painel-card{height:calc(var(--tela-h) - 366px);}
-  .painel-card .tabela-horarios{flex:1;min-height:0;max-height:none;overflow-y:auto;}
+  .painel-card{height:calc(var(--tela-h) - 406px);min-height:220px;}
+  :where(.alt-1000) .painel-card{height:calc(var(--tela-h) - 366px);}
+  .painel-card .tabela-horarios{flex:0 1 auto;min-height:0;max-height:none;overflow-y:auto;}
   .painel-card .painel-vazio{flex:1;min-height:0;}
 }
 
@@ -201,7 +201,7 @@
 
 /* Painel, "Atendimentos de hoje": cabeçalho, divisões de linhas e colunas e linhas alternadas */
 .tabela-painel{border:1px solid var(--borda);border-radius:14px;overflow-x:clip;}
-.card .tabela-painel{padding-right:0;}
+.painel-card .tabela-painel{padding-right:0;}
 .tabela-painel .hora-grupo{flex-shrink:0;gap:0;padding:0;align-items:stretch;}
 .tabela-painel .hora-grupo + .hora-grupo{border-top:1px solid #d9c6d4;}
 .tabela-painel .hora-rotulo{width:112px;padding:10px 14px;border-right:1px solid var(--borda);background:#fbf6fa;}
@@ -224,7 +224,11 @@
   .tabela-painel .hora-linha > * + *{border-left:none;}
   .tabela-painel .tabela-cabecalho .hora-linha > * + *{display:none;}
 }
-@media (min-width:901px) and (max-width:1200px){.card.painel-card{height:calc(var(--tela-h) - 418px);} :where(.alt-1000) .card.painel-card{height:calc(var(--tela-h) - 378px);}}
+@media (min-width:901px) and (max-width:1200px){.painel-card{height:calc(var(--tela-h) - 418px);} :where(.alt-1000) .painel-card{height:calc(var(--tela-h) - 378px);}}
 
 /* Painel: título e link acima do card da tabela */
 .secao-titulo.painel-titulo{margin:0 4px 10px;min-height:36px;align-items:center;}
+
+/* Painel: a tabela fica direto no fundo da página, sem card branco */
+.tabela-painel{background:#fff;box-shadow:0 8px 24px -16px rgba(75,42,69,.18);}
+.painel-card .painel-vazio{border:1px solid var(--borda);border-radius:14px;background:rgba(255,255,255,.6);}

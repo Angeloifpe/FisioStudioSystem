@@ -64,7 +64,7 @@ export function AdminPainelPage() {
           <Metrica cor="#6b3a5c" rotulo="Remarcações desta semana" valor={remarcados} extra={remarcados === 1 ? "remarcada" : "remarcadas"} href="#/admin/pedidos" />
         </div>
         <div className="secao-titulo painel-titulo"><h3>Atendimentos de hoje</h3><a className="btn-text" href="#/admin/atendimentos">Abrir atendimentos</a></div>
-        <div className="card painel-card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="painel-card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {porHorario.length === 0 && <div className="painel-vazio"><Vazio>Nenhum atendimento hoje.</Vazio></div>}
           {porHorario.length > 0 && <div className="tabela-horarios tabela-painel">
             <div className="hora-grupo tabela-cabecalho">
