@@ -150,6 +150,13 @@ input, select, textarea, .input-wrap{transition:border-color .2s var(--ease-suav
 @keyframes descer{from{opacity:0;transform:translate3d(0,-18px,0);}to{opacity:1;transform:none;}}
 
 .hero-badge-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+/* Logo em vidro translúcido: o fundo aparece por trás (logo-creme.png tem fundo transparente) */
+.hero-badge, .abertura-logo{
+  background:linear-gradient(145deg, rgba(255,255,255,.24), rgba(255,255,255,.07));
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.38), inset 0 1px 18px rgba(255,255,255,.18), 0 18px 40px rgba(50,18,42,.33);
+}
+.abertura-logo{border-radius:50%;}
+.abertura-logo img{box-shadow:none!important;}
 /* Espaço até o título: o anel cresce além da logo e não pode encostar no texto */
 .hero-badge-wrap{margin-bottom:36px;}
 :where(.alt-800) .hero-badge-wrap{margin-bottom:30px;}
