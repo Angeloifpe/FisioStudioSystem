@@ -155,12 +155,7 @@ input, select, textarea, .input-wrap{transition:border-color .2s var(--ease-suav
   background:linear-gradient(145deg, rgba(255,255,255,.24), rgba(255,255,255,.07));
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.38), inset 0 1px 18px rgba(255,255,255,.18), 0 18px 40px rgba(50,18,42,.33);
 }
-/* Círculo um pouco maior para o nome ficar legível */
-.hero-badge{width:214px;height:214px;}
-:where(.alt-800) .hero-badge{width:164px;height:164px;}
-@media (max-width:640px){.hero-badge{width:172px;height:172px;} :where(.alt-800) .hero-badge{width:136px;height:136px;}}
-@media (min-width:641px) and (max-height:640px){:where(.alt-800) .hero-badge{width:130px;height:130px;}}
-.abertura-logo{border-radius:50%;width:150px;height:150px;}
+.abertura-logo{border-radius:50%;}
 .abertura-logo img{box-shadow:none!important;}
 /* Espaço até o título: o anel cresce além da logo e não pode encostar no texto */
 .hero-badge-wrap{margin-bottom:36px;}
