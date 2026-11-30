@@ -198,3 +198,30 @@
 .pagamento-valor strong{font-size:22px;color:var(--ameixa-escura,#4a2240);}
 .pix-instrucao{flex:1 1 100%;display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:13px;border-top:1px solid var(--lilas-input,#e6d3df);padding-top:10px;}
 .aviso-sem-pagamento{align-items:center;flex-wrap:wrap;gap:10px;}
+
+/* Painel, "Atendimentos de hoje": cabeçalho, divisões de linhas e colunas e linhas alternadas */
+.tabela-painel{border:1px solid var(--borda);border-radius:14px;overflow-x:clip;}
+.card .tabela-painel{padding-right:0;}
+.tabela-painel .hora-grupo{flex-shrink:0;gap:0;padding:0;align-items:stretch;}
+.tabela-painel .hora-grupo + .hora-grupo{border-top:1px solid #d9c6d4;}
+.tabela-painel .hora-rotulo{width:112px;padding:10px 14px;border-right:1px solid var(--borda);background:#fbf6fa;}
+.tabela-painel .hora-pacientes{gap:0;}
+.tabela-painel .hora-linha{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:0;align-items:stretch;background:#fff;}
+.tabela-painel .hora-linha + .hora-linha{border-top:1px solid var(--borda);}
+.tabela-painel .hora-linha.alternada{background:#f9f2f7;}
+.tabela-painel .hora-linha > *{padding:8px 14px;display:flex;align-items:center;min-width:0;}
+.tabela-painel .hora-linha > * + *{border-left:1px solid var(--borda);}
+.tabela-painel .hora-linha:only-child{flex:1;}
+.tabela-painel .hora-linha:not(.alternada):hover,.tabela-painel .hora-linha.alternada:hover{background:#f3e6f0;}
+.tabela-painel .tabela-cabecalho{position:sticky;top:0;z-index:2;animation:none;}
+.tabela-painel .tabela-cabecalho .hora-rotulo,.tabela-painel .tabela-cabecalho .hora-linha,.tabela-painel .tabela-cabecalho .hora-linha:hover{
+  background:#ecdde8;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--primaria-escura);}
+.tabela-painel .tabela-cabecalho .hora-rotulo{justify-content:center;}
+@media (max-width:640px){
+  .tabela-painel .hora-rotulo{width:74px;padding:10px;}
+  .tabela-painel .hora-linha{grid-template-columns:minmax(0,1fr);padding:8px 0;}
+  .tabela-painel .hora-linha > *{padding:3px 12px;}
+  .tabela-painel .hora-linha > * + *{border-left:none;}
+  .tabela-painel .tabela-cabecalho .hora-linha > * + *{display:none;}
+}
+@media (min-width:901px) and (max-width:1200px){.card.painel-card{height:calc(var(--tela-h) - 372px);} :where(.alt-1000) .card.painel-card{height:calc(var(--tela-h) - 332px);}}

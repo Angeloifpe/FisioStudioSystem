@@ -41,6 +41,9 @@ export function AdminPainelPage() {
     g.itens.push(a);
   }
 
+  // Cor alternada linha a linha, contínua entre os horários
+  const ordem = new Map(porHorario.flatMap((g) => g.itens).map((a, i) => [a.id, i]));
+
   return (
     <AdminShell ativa="painel">
       <div className="page-title">
@@ -63,13 +66,17 @@ export function AdminPainelPage() {
         <div className="card painel-card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <div className="secao-titulo"><h3>Atendimentos de hoje</h3><a className="btn-text" href="#/admin/atendimentos">Abrir atendimentos</a></div>
           {porHorario.length === 0 && <div className="painel-vazio"><Vazio>Nenhum atendimento hoje.</Vazio></div>}
-          {porHorario.length > 0 && <div className="tabela-horarios">
+          {porHorario.length > 0 && <div className="tabela-horarios tabela-painel">
+            <div className="hora-grupo tabela-cabecalho">
+              <div className="hora-rotulo">Horário</div>
+              <div className="hora-pacientes"><div className="hora-linha"><span>Paciente</span><span>Atendimento</span><span>Situação</span></div></div>
+            </div>
             {porHorario.map((g) => (
               <div key={g.hora} className="hora-grupo">
                 <div className="hora-rotulo">{g.hora}<span className="muted">até {g.fim}</span></div>
                 <div className="hora-pacientes">
                   {g.itens.map((a) => (
-                    <div key={a.id} className="hora-linha">
+                    <div key={a.id} className={`hora-linha ${ordem.get(a.id) % 2 ? "alternada" : ""}`}>
                       <a className="hora-nome" href={`#/admin/pacientes/${a.paciente_id}`}>{a.nome_completo}</a>
                       <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}<PagamentoChip a={a} /></span>
                       <span className="hora-status"><StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} /><ChipPrazo a={a} /></span>
