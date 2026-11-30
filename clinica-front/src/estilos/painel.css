@@ -64,13 +64,34 @@
 }
 
 /* Pedidos: as duas tabelas cabem na tela (computador); cada uma rola por dentro */
-.pedidos-tabelas{display:flex;flex-direction:column;gap:20px;}
+.pedidos-tabelas{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}
+.pedido-cel{display:flex;flex-direction:column;align-items:flex-start;gap:5px;}
+.pedido-cel .chip{font-size:11.5px;padding:3px 10px;}
+.pedido-cel .btn-text{font-size:12px;padding:0;text-align:left;}
+.pedido-cel small{font-size:12px;}
+.pedido-antigo{text-decoration:line-through;color:var(--ajuda);}
+.pedido-novo{font-weight:600;color:var(--primaria);}
+@media (max-width:900px){.pedidos-tabela .pedido-cel{align-items:flex-end;text-align:right;} .pedido-cel .btn-text{text-align:right;}}
+/* Computador: duas tabelas lado a lado, da mesma altura, centralizadas; cada uma rola por dentro */
+@media (min-width:901px){
+  .pedidos-tabelas{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;}
+  .card.pedidos-card{padding:20px;display:flex;flex-direction:column;min-width:0;}
+  .pedidos-tabela{table-layout:fixed;}
+  .pedidos-tabela .c-pac{width:31%;} .pedidos-tabela .c-hor{width:22%;} .pedidos-tabela .c-sit{width:23%;} .pedidos-tabela .c-mot{width:24%;}
+  .pedidos-tabela th{font-size:11px;padding:8px;} .pedidos-tabela td{font-size:13px;line-height:1.35;padding:11px 8px;vertical-align:top;}
+  .pedidos-tabela .chip{white-space:normal;line-height:1.25;border-radius:12px;}
+  .pedidos-vazio{flex:1;display:flex;align-items:center;justify-content:center;min-height:160px;}
+}
+@media (min-width:901px) and (max-width:1200px){
+  .card.pedidos-card{padding:14px;} .pedidos-tabelas{gap:14px;}
+  .pedidos-tabela td{font-size:12px;padding:9px 5px;} .pedidos-tabela th{font-size:10px;letter-spacing:.3px;padding:8px 5px;} .pedido-cel .chip{font-size:10.5px;padding:3px 7px;}
+}
 @media (min-width:901px) and (min-height:560px){
-  .pedidos-tabelas{max-height:calc(var(--tela-h) - 300px);min-height:0;}
-  :where(.alt-1000) .pedidos-tabelas{max-height:calc(var(--tela-h) - 260px);}
-  .pedidos-card{display:flex;flex-direction:column;min-height:0;flex:0 1 auto;}
+  .pedidos-tabelas{height:calc(var(--tela-h) - 290px);min-height:260px;grid-template-rows:minmax(0,1fr);}
+  :where(.alt-1000) .pedidos-tabelas{height:calc(var(--tela-h) - 244px);}
+  .pedidos-card{min-height:0;}
   .pedidos-card .secao-titulo{flex-shrink:0;}
-  .pedidos-rolagem{overflow:auto;min-height:0;flex:1 1 auto;}
+  .pedidos-rolagem{overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto;}
   .pedidos-rolagem .table th{position:sticky;top:0;z-index:1;background:#fff;}
 }
 

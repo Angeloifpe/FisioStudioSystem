@@ -21,26 +21,25 @@ function TabelaPedidos({ titulo, lista, vazio, remarcacao, onLiberar }) {
   return (
     <div className="card pedidos-card">
       <div className="secao-titulo"><h3 style={{ fontSize: 20 }}>{titulo}</h3><Chip color="lilas">{lista.length}</Chip></div>
-      {lista.length === 0 ? <Vazio>{vazio}</Vazio> : (
+      {lista.length === 0 ? <div className="pedidos-vazio"><Vazio>{vazio}</Vazio></div> : (
         <div className="table-wrap pedidos-rolagem">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Paciente</th><th>Atendimento</th><th>{remarcacao ? "Horário antigo" : "Horário cancelado"}</th>
-              {remarcacao && <th>Novo horário</th>}<th>Prazo</th><th>Motivo</th><th>Quando</th>{!remarcacao && <th></th>}
-            </tr>
-          </thead>
+        <table className="table pedidos-tabela">
+          <colgroup><col className="c-pac" /><col className="c-hor" /><col className="c-sit" /><col className="c-mot" /></colgroup>
+          <thead><tr><th>Paciente</th><th>Horário</th><th>Situação</th><th>Motivo</th></tr></thead>
           <tbody>
             {lista.map((c) => (
               <tr key={c.id}>
-                <td data-label="Paciente" style={{ fontWeight: 600 }}>{c.nome_completo}</td>
-                <td data-label="Atendimento"><Atendimento c={c} /></td>
-                <td data-label={remarcacao ? "Horário antigo" : "Horário cancelado"}>{fmtQuando(c.inicio)}</td>
-                {remarcacao && <td data-label="Novo horário"><Chip color="roxo">{fmtQuando(c.novo_inicio)}</Chip></td>}
-                <td data-label="Prazo"><ChipPrazo a={c} /></td>
-                <td data-label="Motivo">{c.motivo_cancelamento || "—"}</td>
-                <td data-label="Quando">{fmtRelativo(c.cancelamento_solicitado_em)}</td>
-                {!remarcacao && <td data-label="">{podeLiberar(c) && <Button size="sm" variant="outline" onClick={() => onLiberar(c)}>Liberar remarcação</Button>}</td>}
+                <td data-label="Paciente"><div className="pedido-cel"><strong>{c.nome_completo}</strong><Atendimento c={c} /></div></td>
+                <td data-label="Horário"><div className="pedido-cel">
+                  {remarcacao
+                    ? <><span className="pedido-antigo">{fmtQuando(c.inicio)}</span><span className="pedido-novo">{fmtQuando(c.novo_inicio)}</span></>
+                    : <span>{fmtQuando(c.inicio)}</span>}
+                </div></td>
+                <td data-label="Situação"><div className="pedido-cel">
+                  <ChipPrazo a={c} />
+                  {!remarcacao && podeLiberar(c) && <button type="button" className="btn-text" onClick={() => onLiberar(c)}>Liberar remarcação</button>}
+                </div></td>
+                <td data-label="Motivo"><div className="pedido-cel"><span>{c.motivo_cancelamento || "—"}</span><small className="muted">{fmtRelativo(c.cancelamento_solicitado_em)}</small></div></td>
               </tr>
             ))}
           </tbody>
@@ -60,7 +59,7 @@ export function AdminPedidosPage() {
   const cancelamentos = lista.filter((c) => !(c.remarcado && c.novo_inicio));
   return (
     <AdminShell ativa="pedidos">
-      <div className="page-title"><div><h1>Pedidos</h1><p>Cancelamentos e remarcações feitos pelos pacientes nos últimos 30 dias. Pilates com menos de 2 horas conta como aula dada; fisioterapia conta sempre como sessão feita. Se houver justificativa, libere a remarcação.</p></div></div>
+      <div className="page-title"><div><h1>Pedidos</h1><p>Cancelamentos e remarcações dos últimos 30 dias. Com justificativa, você pode liberar a remarcação.</p></div></div>
       <div className="tabs-sub">
         {[["todos", "Todos"], ["fora", "Contam como dadas"], ["no", "Dentro do prazo"]].map(([k, t]) => (
           <button key={k} className={filtro === k ? "ativo" : ""} onClick={() => setFiltro(k)}>{t}</button>
