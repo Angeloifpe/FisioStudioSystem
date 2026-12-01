@@ -125,3 +125,42 @@ html::-webkit-scrollbar-track{background:#f5edf2;}
 .pedidos-card .pedidos-rolagem{--cab-h:29px;}
 .table-wrap.fixar-tabela{--cab-h:38px;}
 .table-wrap:has(> .tabela-funcionamento){overflow-y:hidden;}
+
+/* ---------- Área do paciente: tabelas da Home e cards roxos sob o mouse ---------- */
+.pac-cel{display:flex;flex-direction:column;gap:2px;}
+.pac-chips{display:flex;flex-wrap:wrap;gap:5px;}
+.pac-secao > .secao-titulo{padding:0 4px;}
+@media (min-width:761px){
+  .pac-tabela{border:1px solid var(--borda);border-radius:14px;overflow:hidden;background:linear-gradient(var(--tab-cab) 0 var(--cab-h),#fff var(--cab-h));--cab-h:36px;}
+  .pac-tabela .table{border-collapse:separate;border-spacing:0;}
+  .pac-tabela .table th{height:36px;padding:0 12px;position:sticky;top:0;}
+  .pac-tabela .table td{padding:11px 12px;font-size:13.5px;}
+  .pac-tabela .btn-sm:not(.btn-text){padding-top:7px;padding-bottom:7px;}
+  .inicio-lista.pac-tabela{overflow-x:hidden;}
+  .inicio-lista .table{table-layout:fixed;}
+  .inicio-lista.pac-tabela::-webkit-scrollbar-track{margin:40px 0 10px;}
+  .fixos-card .pac-tabela .table :is(th,td){padding-left:10px;padding-right:8px;}
+  .fixos-card .pac-tabela{flex-shrink:0;}
+}
+@media (max-width:760px){
+  .pac-tabela .table tr{background:#fff;}
+  .pac-cel{align-items:flex-end;} .pac-chips, .pac-tabela .ag-acoes{justify-content:flex-end;}
+}
+/* A semana fica direto no fundo; a tabela tem a altura das linhas e rola quando não cabe */
+@media (min-width:901px) and (min-height:560px){
+  .inicio-semana.pac-secao{flex:1 1 auto;min-height:200px;display:flex;flex-direction:column;}
+  .inicio-semana.pac-secao .inicio-lista{flex:0 1 auto;}
+  .inicio-cols.com-remarcacoes .inicio-semana.pac-secao{flex:none;height:calc(var(--tela-h) - 420px);min-height:360px;}
+}
+.card-roxo{transition:transform .25s var(--ease-mola), background-color .2s var(--ease-suave), box-shadow .25s var(--ease-suave);}
+@media (hover:hover){
+  .card-roxo:hover{background:var(--primaria);transform:scale(1.015);box-shadow:0 16px 30px -16px rgba(75,42,69,.6);position:relative;z-index:2;}
+  .card-roxo:hover :is(h2,h3,p,strong,small,.eyebrow,.muted,.btn-text){color:#fff!important;}
+  .card-roxo:hover .btn:not(.btn-text){background:#fff;border-color:#fff;color:var(--primaria);}
+  .card-roxo:hover .btn:not(.btn-text):hover{background:var(--lilas-claro);}
+  .card-roxo:hover .btn.btn-text{background:transparent;}
+}
+@media (hover:hover) and (min-width:901px){
+  /* Espaço para o card crescer sem ser cortado pela coluna */
+  .inicio-cols > .col-side.inicio-lado{padding:6px 8px;margin:-6px -8px;}
+}

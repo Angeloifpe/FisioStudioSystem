@@ -5,7 +5,7 @@ import { PagamentoModal, ehPrimeiroAtendimento } from "./PagamentoModal";
 import { RemarcarModal } from "./RemarcarModal";
 import { nomeAtendimento } from "./regras";
 import { PAGAMENTO_ESCOLHIDO, PARA, WHATSAPP_NOME, linkWhatsApp, nomeAvaliacao } from "../../utils/constantes";
-import { fmtDiaCurto, fmtDiaLongo, fmtHora, fmtQuando } from "../../utils/datas";
+import { fmtDiaCurto, fmtHora, fmtQuando } from "../../utils/datas";
 
 // ---------- Ações de um atendimento do paciente ----------
 export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 120 }) {
@@ -42,25 +42,23 @@ export function AcoesAtendimentoPaciente({ a, onMudou, antecedencia = 120 }) {
   );
 }
 
+// Linha da tabela de atendimentos da Home
 export function ItemAtendimento({ a, acoes }) {
   return (
-    <div className="ag-item">
-      <div className="ag-hora">{fmtHora(a.inicio)}<div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{fmtDiaCurto(a.inicio)}</div></div>
-      <div className="ag-info">
-        <div className="ag-tags">
-          {a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
-          {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
-          {a.fixo_id && <Chip color="roxo">Turma fixa</Chip>}
-          {ehPrimeiroAtendimento(a) && a.status === "AGENDADO" ? <ChipConfirmacao a={a} /> : <StatusChip status={a.status} />}
-          {a.presenca_confirmada_em && a.status === "AGENDADO" && <Chip color="verde">Presença confirmada</Chip>}
-          {a.conta_como_dada && <Chip color="vermelho">Conta como dada</Chip>}
-          {a.status === "CANCELADO" && a.cancelado_fora_do_prazo === true && <Chip color="vermelho">Cancelado fora do prazo · cobrado</Chip>}
-          {a.status === "CANCELADO" && a.cancelado_fora_do_prazo === false && <Chip color="verde">Cancelado no prazo</Chip>}
-        </div>
-        <span className="muted" style={{ fontSize: 13 }}>{fmtDiaLongo(a.inicio)} · {fmtHora(a.inicio)} às {fmtHora(a.fim)}{a.motivo_cancelamento ? ` · ${a.motivo_cancelamento}` : ""}</span>
-        {acoes}
-      </div>
-    </div>
+    <tr>
+      <td data-label="Horário"><div className="pac-cel"><strong>{fmtHora(a.inicio)} às {fmtHora(a.fim)}</strong><small className="muted">{fmtDiaCurto(a.inicio)}</small></div></td>
+      <td data-label="Atendimento"><div className="pac-chips">
+        {a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}
+        {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
+        {a.fixo_id && <Chip color="roxo">Turma fixa</Chip>}
+      </div></td>
+      <td data-label="Situação"><div className="pac-chips">
+        {ehPrimeiroAtendimento(a) && a.status === "AGENDADO" ? <ChipConfirmacao a={a} /> : <StatusChip status={a.status} />}
+        {a.presenca_confirmada_em && a.status === "AGENDADO" && <Chip color="verde">Presença confirmada</Chip>}
+        {a.conta_como_dada && <Chip color="vermelho">Conta como dada</Chip>}
+      </div></td>
+      <td data-label="Ações">{acoes}</td>
+    </tr>
   );
 }
 

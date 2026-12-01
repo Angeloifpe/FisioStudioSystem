@@ -135,7 +135,7 @@ export function PacienteInicioPage({ query }) {
             </div>
           ))}
           {passo && (
-            <div className={`card passo-card passo-${passo.cor}`}>
+            <div className={`card passo-card card-roxo passo-${passo.cor}`}>
               {passo.rotulo !== null && <p className="eyebrow">{passo.rotulo || "PRÓXIMO PASSO"}</p>}
               <h2 style={{ fontSize: 26, margin: "4px 0 8px" }}>{passo.titulo}</h2>
               <p className="muted">{passo.texto}</p>
@@ -144,7 +144,7 @@ export function PacienteInicioPage({ query }) {
           )}
 
           {meus.dados && (
-            <div className="card inicio-semana">
+            <div className="inicio-semana pac-secao">
               <div className="secao-titulo">
                 <h3>{ehEstaSemana ? "Atendimentos desta semana" : "Atendimentos da semana"}</h3>
               </div>
@@ -152,26 +152,38 @@ export function PacienteInicioPage({ query }) {
                 <SeletorDia dia={chaveDia(semana)} passo={7} onMudar={mudarSemana} rotulo={`${fmtDiaCurto(semana)} a ${fmtDiaCurto(addDias(semana, 6))}`} />
               </div>
               {daSemana.length === 0 && <Vazio>{ehEstaSemana ? "Nenhum atendimento até domingo." : "Nenhum atendimento nesta semana."}</Vazio>}
-              <div className="inicio-lista">
-                {daSemana.map((a) => (
-                  <ItemAtendimento key={a.id} a={a} acoes={<AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={cfg.dados?.antecedencia_aviso_falta_min ?? 120} />} />
-                ))}
-              </div>
+              {daSemana.length > 0 && <div className="inicio-lista pac-tabela">
+                <table className="table">
+                  <colgroup><col style={{ width: "19%" }} /><col style={{ width: "23%" }} /><col style={{ width: "20%" }} /><col /></colgroup>
+                  <thead><tr><th>Horário</th><th>Atendimento</th><th>Situação</th><th>Ações</th></tr></thead>
+                  <tbody>
+                    {daSemana.map((a) => (
+                      <ItemAtendimento key={a.id} a={a} acoes={<AcoesAtendimentoPaciente a={a} onMudou={recarregar} antecedencia={cfg.dados?.antecedencia_aviso_falta_min ?? 120} />} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>}
             </div>
           )}
 
           {repos.dados && repos.dados.length > 0 && (
-            <div className="card" ref={refRemarcacoes}>
+            <div className="pac-secao" ref={refRemarcacoes}>
               <div className="secao-titulo"><h3>Remarcações disponíveis</h3><Chip color="verde">{repos.dados.length}</Chip></div>
               <p className="muted" style={{ fontSize: 14, marginBottom: 8 }}>Atendimentos cancelados com remarcação liberada. Escolha um novo horário da mesma modalidade. A remarcação não pode ser remarcada.</p>
-              <div className="lista-simples">
-                {repos.dados.map((x) => (
-                  <div key={x.id} className="list-row" style={{ flexWrap: "wrap" }}>
-                    <ModChip mod={x.modalidade} />
-                    <span style={{ flex: 1, fontSize: 14 }}>Cancelado: {fmtQuando(x.cancelado_em_horario_de)}{x.motivo_cancelamento ? ` · ${x.motivo_cancelamento}` : ""} · <strong>vale até {fmtDataBR(x.vale_ate)}</strong></span>
-                    <Button size="sm" variant="outline" onClick={() => ir(`#/paciente/remarcar/${x.id}`)}>Escolher horário</Button>
-                  </div>
-                ))}
+              <div className="pac-tabela">
+                <table className="table">
+                  <thead><tr><th>Atendimento</th><th>Cancelado</th><th>Vale até</th><th>Ações</th></tr></thead>
+                  <tbody>
+                    {repos.dados.map((x) => (
+                      <tr key={x.id}>
+                        <td data-label="Atendimento"><ModChip mod={x.modalidade} /></td>
+                        <td data-label="Cancelado"><div className="pac-cel"><span>{fmtQuando(x.cancelado_em_horario_de)}</span>{x.motivo_cancelamento && <small className="muted">{x.motivo_cancelamento}</small>}</div></td>
+                        <td data-label="Vale até"><strong>{fmtDataBR(x.vale_ate)}</strong></td>
+                        <td data-label="Ações"><Button size="sm" variant="outline" onClick={() => ir(`#/paciente/remarcar/${x.id}`)}>Escolher horário</Button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -183,7 +195,7 @@ export function PacienteInicioPage({ query }) {
           const cards = [];
           if (me?.liberado_pilates) cards.push(<HorariosFixosCard key="p" fixos={fixos.dados} carregando={fixos.carregando} flexivel={me.pilates_flexivel} />);
           if (expMarcadas.length) cards.push(
-            <div key="ex" className="card fixos-card">
+            <div key="ex" className="card fixos-card card-roxo">
               <h3 style={{ fontSize: 22 }}>Aula experimental de pilates</h3>
               {expMarcadas.map((a) => (
                 <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
@@ -194,7 +206,7 @@ export function PacienteInicioPage({ query }) {
             </div>,
           );
           if (avalFisio.length) cards.push(
-            <div key="af" className="card fixos-card">
+            <div key="af" className="card fixos-card card-roxo">
               <h3 style={{ fontSize: 22 }}>Avaliação de fisioterapia</h3>
               {avalFisio.map((a) => (
                 <div key={a.id} className="fixo-linha" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
@@ -205,16 +217,19 @@ export function PacienteInicioPage({ query }) {
             </div>,
           );
           if (me?.liberado_fisioterapia) cards.push(
-            <div key="f" className="card fixos-card">
+            <div key="f" className="card fixos-card com-tabela">
               <h3 style={{ fontSize: 22 }}>Meus horários de fisioterapia</h3>
               {meus.dados && sessoesFisio.length === 0 && <p className="muted" style={{ fontSize: 14 }}>Nenhuma sessão marcada.</p>}
-              <div className="fixos-lista">
-                {sessoesFisio.map((a) => (
-                  <div key={a.id} className="fixo-linha">
-                    <div style={{ flex: 1, minWidth: 0 }}><strong>{cap(fmtDiaLongo(a.inicio))}</strong><small className="muted">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</small></div>
-                  </div>
-                ))}
-              </div>
+              {sessoesFisio.length > 0 && <div className="pac-tabela">
+                <table className="table">
+                  <thead><tr><th>Dia</th><th>Horário</th></tr></thead>
+                  <tbody>
+                    {sessoesFisio.map((a) => (
+                      <tr key={a.id}><td data-label="Dia"><strong>{fmtDiaCurto(a.inicio)}</strong></td><td data-label="Horário">{fmtHora(a.inicio)} às {fmtHora(a.fim)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>}
               <Button size="sm" onClick={() => ir("#/paciente/fisioterapia")}>Marcar fisioterapia</Button>
             </div>,
           );

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 import { Button, ErroBox } from "./basicos";
 import { useApp } from "./contexto";
@@ -12,7 +13,8 @@ export function Modal({ open, onClose, title, subtitle, wide, children }) {
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
   if (!open) return null;
-  return (
+  // Fora da linha ou do card que abriu a janela, para o efeito do mouse não chegar nela
+  return createPortal(
     <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
       <div className={`modal-box ${wide ? "wide" : ""}`} role="dialog" aria-modal="true">
         {onClose && <button className="modal-close" onClick={onClose} aria-label="Fechar"><Icon.Close /></button>}
@@ -20,7 +22,8 @@ export function Modal({ open, onClose, title, subtitle, wide, children }) {
         {subtitle && <p className="modal-sub">{subtitle}</p>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
