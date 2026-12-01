@@ -17,7 +17,9 @@ import { config } from '../config';
 import { pool } from '../db';
 
 const DOMINIO = '@demo.clinica';
-const SENHA = 'demo123';
+// Na nuvem (site público) a senha vem do dados-demo-nuvem.ps1
+const SENHA = process.env.FISIO_DEMO_SENHA || 'demo123';
+const DEMO_IDS = `(SELECT p.id FROM pacientes p JOIN usuarios u ON u.id = p.usuario_id WHERE u.email LIKE '%' || $1)`;
 const TZ = config.timezone;
 
 type Modalidade = 'AVALIACAO' | 'FISIOTERAPIA' | 'PILATES';
@@ -515,7 +517,9 @@ async function main() {
          FROM horarios h
         WHERE h.id = a.horario_id AND a.status = 'AGENDADO' AND h.modalidade <> 'AVALIACAO'
           AND h.inicio > now() AND h.inicio < now() + interval '40 hours'
-          AND a.paciente_id IN (SELECT id FROM pacientes WHERE nome_completo ~ '^(Ana|Beatriz|Carlos|Eduardo|Igor|Bruno|Diego)')`,
+          AND a.paciente_id IN (SELECT id FROM pacientes WHERE nome_completo ~ '^(Ana|Beatriz|Carlos|Eduardo|Igor|Bruno|Diego)')
+          AND a.paciente_id IN ${DEMO_IDS}`,
+      [DOMINIO],
     );
     await c.query(`SELECT fn_notificar_agendamento('PRESENCA_CONFIRMADA', a.id)
                      FROM agendamentos a JOIN horarios h ON h.id = a.horario_id
@@ -583,14 +587,14 @@ async function main() {
           AND a.paciente_id IN (SELECT p.id FROM pacientes p JOIN usuarios u ON u.id = p.usuario_id WHERE u.email LIKE '%' || $1)`, [DOMINIO]);
     await c.query(
       `UPDATE registros_atendimento r SET criado_em = h.inicio + interval '1 hour', atualizado_em = h.inicio + interval '1 hour'
-         FROM agendamentos a JOIN horarios h ON h.id = a.horario_id WHERE a.id = r.agendamento_id AND h.inicio < now()`);
+         FROM agendamentos a JOIN horarios h ON h.id = a.horario_id WHERE a.id = r.agendamento_id AND h.inicio < now() AND a.paciente_id IN ${DEMO_IDS}`, [DOMINIO]);
     await c.query(
       `UPDATE avaliacoes v SET avaliado_em = h.inicio + interval '1 hour'
-         FROM agendamentos a JOIN horarios h ON h.id = a.horario_id WHERE a.id = v.agendamento_id AND h.inicio < now()`);
+         FROM agendamentos a JOIN horarios h ON h.id = a.horario_id WHERE a.id = v.agendamento_id AND h.inicio < now() AND a.paciente_id IN ${DEMO_IDS}`, [DOMINIO]);
     // cadastro dos pacientes sem avaliação
     await c.query(
       `UPDATE usuarios u SET criado_em = p.criado_em FROM pacientes p WHERE p.usuario_id = u.id AND u.email LIKE '%' || $1`, [DOMINIO]);
-    await c.query(`UPDATE pacientes SET criado_em = now() - interval '14 days' WHERE nome_completo = 'Tiago Nobre'`);
+    await c.query(`UPDATE pacientes SET criado_em = now() - interval '14 days' WHERE nome_completo = 'Tiago Nobre' AND id IN ${DEMO_IDS}`, [DOMINIO]);
     await c.query(`UPDATE usuarios SET criado_em = now() - interval '14 days' WHERE email = 'tiago' || $1`, [DOMINIO]);
     // notificações antigas: data do fato e já lidas
     await c.query(
@@ -598,18 +602,18 @@ async function main() {
               WHEN n.tipo = 'AVALIACAO_CONCLUIDA' THEN h.inicio + interval '1 hour'
               ELSE LEAST(n.criada_em, h.inicio - interval '3 days') END
          FROM agendamentos a JOIN horarios h ON h.id = a.horario_id
-        WHERE a.id = n.agendamento_id AND h.inicio < now()`);
+        WHERE a.id = n.agendamento_id AND h.inicio < now() AND a.paciente_id IN ${DEMO_IDS}`, [DOMINIO]);
     await c.query(
       `UPDATE notificacoes n SET criada_em = p.criado_em + interval '5 minutes' FROM pacientes p
-        WHERE p.id = n.paciente_id AND n.tipo = 'CADASTRO_NOVO' AND p.criado_em < now() - interval '2 days'`);
+        WHERE p.id = n.paciente_id AND n.tipo = 'CADASTRO_NOVO' AND p.criado_em < now() - interval '2 days' AND p.id IN ${DEMO_IDS}`, [DOMINIO]);
     // horário fixo definido: logo depois da avaliação, já visto pela cliente
     await c.query(
       `UPDATE notificacoes n SET criada_em = v.avaliado_em + interval '1 day'
          FROM (SELECT paciente_id, max(avaliado_em) AS avaliado_em FROM avaliacoes GROUP BY paciente_id) v
-        WHERE v.paciente_id = n.paciente_id AND n.tipo = 'HORARIO_FIXO_DEFINIDO'`);
-    await c.query(`UPDATE notificacoes SET criada_em = now() - interval '25 days' WHERE tipo = 'SITUACAO_ALTERADA'`);
-    await c.query(`UPDATE mudancas_situacao SET alterado_em = now() - interval '25 days' WHERE paciente_id IN (SELECT id FROM pacientes WHERE nome_completo IN ('Henrique Alves', 'Yara Fonseca'))`).catch(() => null);
-    await c.query(`UPDATE notificacoes SET lida_em = criada_em + interval '2 hours' WHERE criada_em < now() - interval '3 days' AND lida_em IS NULL`);
+        WHERE v.paciente_id = n.paciente_id AND n.tipo = 'HORARIO_FIXO_DEFINIDO' AND n.paciente_id IN ${DEMO_IDS}`, [DOMINIO]);
+    await c.query(`UPDATE notificacoes SET criada_em = now() - interval '25 days' WHERE tipo = 'SITUACAO_ALTERADA' AND paciente_id IN ${DEMO_IDS}`, [DOMINIO]);
+    await c.query(`UPDATE mudancas_situacao SET alterado_em = now() - interval '25 days' WHERE paciente_id IN (SELECT id FROM pacientes WHERE nome_completo IN ('Henrique Alves', 'Yara Fonseca')) AND paciente_id IN ${DEMO_IDS}`, [DOMINIO]);
+    await c.query(`UPDATE notificacoes SET lida_em = criada_em + interval '2 hours' WHERE criada_em < now() - interval '3 days' AND lida_em IS NULL AND paciente_id IN ${DEMO_IDS}`, [DOMINIO]);
 
     await c.query('COMMIT');
 
@@ -628,7 +632,7 @@ async function main() {
     }
     console.log('');
     console.log(`Cliente (administradora): ${adminEmail}${adminCriado ? `  senha: ${SENHA}` : '  (a senha que você já definiu)'}`);
-    console.log(`Pacientes: <nome>${DOMINIO}  senha: ${SENHA}`);
+    console.log(`Pacientes: <nome>${DOMINIO}  senha: ${process.env.FISIO_DEMO_SENHA ? '(a que você definiu)' : SENHA}`);
     console.log('  ana (pilates fixo ter/qui) · bruno (fisio + pilates, pedido de cancelamento pendente) · diego (fisio + pilates)');
     console.log('  fernanda (avisou falta, repôs aula) · kleber (reposição liberada) · carla (aulas avulsas)');
     console.log('  elisa (experimental paga + avaliação) · rafael (avaliação amanhã) · wesley (experimental a pagar)');
