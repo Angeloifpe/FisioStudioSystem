@@ -40,7 +40,8 @@ Write-Host '=== Publicar o banco da clínica na nuvem ===' -ForegroundColor Cyan
 $psql = Find-Psql
 if (-not $psql) { throw 'psql não encontrado. Instale o PostgreSQL (rode instalar.bat) e tente de novo.' }
 
-$url = Ler-Segredo 'Cole a string de conexão (postgresql://...) com a senha no lugar de [YOUR-PASSWORD]'
+$url = $env:FISIO_DB_URL # preenchida pelo publicar-nuvem.ps1
+if (-not $url) { $url = Ler-Segredo 'Cole a string de conexão (postgresql://...) com a senha no lugar de [YOUR-PASSWORD]' }
 if ([string]::IsNullOrWhiteSpace($url)) { throw 'A string de conexão não pode ficar vazia.' }
 $url = $url.Trim()
 if ($url -notmatch 'sslmode=') { $url += $(if ($url.Contains('?')) { '&' } else { '?' }) + 'sslmode=require' }

@@ -18,7 +18,13 @@ usam PBKDF2 (Web Crypto, nativo) em vez de bcrypt. Contas antigas em bcrypt cont
 entrando, e a senha é regravada no formato novo no primeiro login. Se o login começar
 a dar erro **1102 (Worker exceeded CPU)**, a saída é o plano Workers Paid (US$ 5/mês).
 
-## Primeira publicação
+## Jeito rápido
+
+Redefina a senha do banco no Supabase (passo 1 abaixo) e clique duas vezes em
+`clinica-api\publicar-nuvem.bat`. Ele faz os passos 2 a 7 e pode ser rodado de novo.
+Precisa do PostgreSQL instalado no PC (usa o `psql`).
+
+## Primeira publicação (passo a passo manual)
 
 Todos os comandos rodam no PowerShell, dentro de `clinica-api`, a não ser quando indicado.
 
@@ -34,7 +40,7 @@ Todos os comandos rodam no PowerShell, dentro de `clinica-api`, a não ser quand
 ### 2. Criar as tabelas no Supabase
 
 Clique duas vezes em `clinica-db\publicar-banco.bat` e cole a string de conexão.
-Ele aplica `001` e `003` a `021`, roda os testes de regras (`002`, desfeitos no final) e
+Ele aplica `001` e `003` em diante, roda os testes de regras (`002`, desfeitos no final) e
 bloqueia o acesso às tabelas pela API pública do Supabase (`clinica-db\nuvem\bloquear-api-publica.sql`).
 
 ### 3. Entrar na Cloudflare
@@ -48,8 +54,10 @@ Abre o navegador para você autorizar.
 ### 4. Criar o Hyperdrive (ponte entre o Worker e o banco)
 
 ```powershell
-npx wrangler hyperdrive create fisiostudio-db --connection-string="COLE_A_STRING_DE_CONEXAO"
+npx wrangler hyperdrive create fisiostudio-db --connection-string="COLE_A_STRING_DE_CONEXAO" --caching-disabled --origin-connection-limit 5
 ```
+
+O cache fica desligado: com ele, a agenda mostraria horários desatualizados por até 1 minuto.
 
 Copie o `id` que aparecer para `clinica-api\wrangler.jsonc`, no lugar de `COLOQUE_AQUI_O_ID_DO_HYPERDRIVE`.
 
