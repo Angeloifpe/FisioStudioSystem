@@ -52,7 +52,7 @@ try {
     # Sem cache: a agenda precisa mostrar sempre o que está no banco agora
     $saida = (Wrangler hyperdrive create fisiostudio-db "--connection-string=$url" --caching-disabled --origin-connection-limit 5 --sslmode require --no-update-config | Out-String)
     Conferir 'criar o Hyperdrive'
-    if ($saida -notmatch '\b([0-9a-f]{32})\b') { throw 'O Hyperdrive foi criado, mas o id não foi encontrado. Copie-o do painel da Cloudflare para o wrangler.jsonc.' }
+    if ($saida -notmatch '"id":\s*"([0-9a-f]{32})"') { throw 'O Hyperdrive foi criado, mas o id não foi encontrado. Copie-o do painel da Cloudflare para o wrangler.jsonc.' }
     [IO.File]::WriteAllText($cfg, $texto.Replace('COLOQUE_AQUI_O_ID_DO_HYPERDRIVE', $Matches[1]))
   }
   elseif ($texto -match '"id":\s*"([0-9a-f]{32})"') {
