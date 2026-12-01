@@ -10,6 +10,7 @@ import "./estilos/documentos.css";
 import "./estilos/movimento.css";
 import "./estilos/tabelas.css";
 import "./estilos/escala.css";
+import "./estilos/mobile.css";
 import "./escala";
 import { App } from "./App";
 
