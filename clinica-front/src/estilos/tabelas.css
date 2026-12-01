@@ -1,0 +1,127 @@
+/* =============================================================================
+   Estilo único das tabelas: cabeçalho lilás, divisões de linhas e colunas, linhas
+   alternadas e, ao passar o mouse, linha roxa que cresce um pouco.
+   A folha dos documentos (PDF) não usa este estilo.
+   ============================================================================= */
+:root{--tab-cab:#ecdde8;--tab-alt:#f9f2f7;--tab-rot:#fbf6fa;}
+
+@media (min-width:761px){
+  .table th, .agenda-tabela thead th{background:var(--tab-cab)!important;color:var(--primaria-escura);border-bottom:1px solid #d9c6d4;}
+  .table tbody td{border-bottom:1px solid var(--borda);}
+  .table tbody tr{background:#fff;}
+  .table tbody tr:nth-child(even){background:var(--tab-alt);}
+  .table :is(th,td) + :is(th,td){border-left:1px solid var(--borda);}
+  .agenda-tabela .horario-tr{background:#fff;}
+  .agenda-tabela .horario-tr:nth-child(odd){background:var(--tab-alt);}
+  .agenda-tabela .horario-tr td + td, .agenda-tabela thead th + th{border-left:1px solid var(--borda);}
+}
+
+/* As tabelas das telas ficam direto no fundo, sem o card branco em volta */
+@media (min-width:761px){
+  .card.pacientes-card, .card.agenda-card{padding:0;border:1px solid var(--borda);border-radius:14px;}
+  .card.pacientes-card .table th{padding-top:12px;padding-bottom:12px;}
+  .card.pedidos-card{background:none;border:none;box-shadow:none;padding:0;}
+  .pedidos-card .pedidos-rolagem{border:1px solid var(--borda);border-radius:14px;background:#fff;}
+  .pedidos-card .secao-titulo{margin-bottom:10px;padding:0 4px;}
+  .table-wrap:has(> .tabela-funcionamento), .table-wrap.fixar-tabela{border:1px solid var(--borda);border-radius:14px;}
+}
+.card.pacientes-card > .empty-state, .card.agenda-card > .empty-state{padding:40px 20px;}
+
+/* Atendimentos: agrupada por horário */
+.card.atend-card{padding:0!important;border:1px solid var(--borda);border-radius:14px;}
+.atend-card > .empty-state{padding:40px 20px;}
+.atend-card .atend-cab{display:grid;grid-template-columns:112px minmax(0,1fr);column-gap:0;padding:0!important;background:var(--tab-cab)!important;border-bottom:1px solid #d9c6d4;}
+.atend-card .atend-cab > span{padding:12px 14px;color:var(--primaria-escura);}
+.atend-card .atend-grupo{gap:0;padding:0;align-items:stretch;}
+.atend-card .atend-grupo + .atend-grupo{border-top:1px solid #d9c6d4;}
+.atend-card .hora-rotulo{width:112px;padding:12px 14px;background:var(--tab-rot);border-right:1px solid var(--borda);}
+.atend-card .hora-pacientes{gap:0;}
+.atend-card .atend-linha{padding:0!important;column-gap:0;row-gap:0;align-items:stretch;background:#fff;}
+.atend-card .hora-pacientes > .atend-linha + .atend-linha{border-top:1px solid var(--borda);}
+.atend-card .atend-linha.alternada{background:var(--tab-alt);}
+.atend-card .atend-linha > *{padding:10px 14px;min-width:0;align-content:center;}
+.atend-card .atend-paciente{justify-content:center;}
+.atend-card .atend-linha:only-child{flex:1;}
+@media (min-width:1201px){
+  .atend-card .atend-cab{grid-template-columns:112px minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.9fr);}
+  .atend-card .atend-linha{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.9fr);}
+  .atend-card .atend-linha > * + *, .atend-card .atend-cab > span + span{border-left:1px solid var(--borda);}
+}
+@media (max-width:1200px){
+  .atend-card .atend-cab > span:nth-child(n+3){display:none;}
+  .atend-card .atend-linha > .atend-acoes{padding-top:0;}
+}
+@media (max-width:640px){
+  .atend-card .hora-rotulo{width:74px;padding:10px;}
+  .atend-card .atend-cab{grid-template-columns:74px minmax(0,1fr);}
+  .atend-card .atend-linha > *{padding:6px 12px;}
+}
+
+/* ---------- Linha sob o mouse: roxa e um pouco maior ---------- */
+@media (hover:hover) and (min-width:761px){
+  .table tbody tr, .agenda-tabela .horario-tr, .atend-card .atend-linha, .tabela-painel .hora-grupo:not(.tabela-cabecalho) .hora-linha{
+    position:relative;transform-origin:center;
+    transition:transform .22s var(--ease-suave), background-color .18s var(--ease-suave), box-shadow .22s var(--ease-suave);
+  }
+  :is(.table tbody tr, .agenda-tabela .horario-tr, .atend-card .atend-linha, .tabela-painel .hora-grupo:not(.tabela-cabecalho) .hora-linha):hover{
+    background:var(--primaria)!important;color:#fff;z-index:1;transform:scale(1.012,1.05);
+    box-shadow:0 8px 20px -8px rgba(75,42,69,.5);
+  }
+  .table thead th, .agenda-tabela thead, .atend-card .atend-cab, .tabela-painel .tabela-cabecalho{z-index:3!important;}
+  /* Textos e botões legíveis sobre o roxo (as etiquetas mantêm as próprias cores) */
+  :is(.table tbody tr, .horario-tr, .atend-card .atend-linha, .tabela-painel .hora-linha):hover
+    :is(td, strong, small, .muted, .hora-nome, .pedido-antigo, .pedido-novo, .ocup span, .btn-text):not(.turma-btn *){color:#fff!important;}
+  .tabela-painel .tabela-cabecalho .hora-linha:hover{color:var(--primaria-escura);}
+  .table tbody tr:hover .turma-btn:not(.selected), .table tbody tr:hover .grade-nova{background:#fff;color:var(--ameixa-escura);}
+  :is(.table tbody tr, .horario-tr, .atend-card .atend-linha):hover .btn:is(.btn-outline,.btn-danger-outline){background:#fff;border-color:#fff;}
+  :is(.table tbody tr, .horario-tr, .atend-card .atend-linha):hover .btn:is(.btn-outline):hover{background:var(--lilas-claro);}
+  :is(.table tbody tr, .horario-tr, .atend-card .atend-linha):hover .btn-primary{background:#fff;color:var(--primaria);}
+  :is(.table tbody tr, .horario-tr, .atend-card .atend-linha):hover .btn.btn-text{background:transparent;}
+  /* A linha que cresce não pode criar barra de rolagem */
+  .card.pacientes-card, .card.atend-card, .pedidos-card .pedidos-rolagem, .tabela-painel{overflow-x:hidden!important;}
+  .agenda-card .table-wrap{overflow:clip;}
+  .card.agenda-card{overflow:clip;}
+  .table tbody tr:last-child, .agenda-tabela tbody:last-child .horario-tr:last-child,
+  .hora-grupo:last-child .atend-linha:last-child, .tabela-painel .hora-grupo:last-child .hora-linha:last-child{transform-origin:center bottom;}
+  /* Janelas: cresce só na altura, para não cortar a tabela */
+  .modal-box .table tbody tr:hover{transform:scale(1,1.02);}
+}
+
+/* ---------- Cards do Painel: roxos e um pouco maiores sob o mouse ---------- */
+.metric-card{transition:transform .25s var(--ease-mola), background-color .2s var(--ease-suave), box-shadow .25s var(--ease-suave), border-color .2s;}
+.metric-card :is(.metric-label, strong, .metric-value span){transition:color .2s var(--ease-suave);}
+@media (hover:hover){
+  .metric-card:hover, .metric-link:hover{background:var(--primaria);border-color:var(--primaria);transform:scale(1.05);box-shadow:0 16px 30px -16px rgba(75,42,69,.6);position:relative;z-index:2;}
+  .metric-card:hover :is(.metric-label, .metric-value strong, .metric-value span){color:#fff;}
+  .metric-card:hover .metric-label > span:first-child{box-shadow:0 0 0 2px rgba(255,255,255,.75);}
+}
+/* Barra de ocupação (Agenda) legível na linha roxa */
+@media (hover:hover) and (min-width:761px){
+  .horario-tr:hover .ocup .progress-track{background:rgba(255,255,255,.3);}
+  .horario-tr:hover .ocup .progress-track > *{background:#fff!important;}
+}
+
+/* ---------- Barras de rolagem: finas, arredondadas e na cor da clínica ---------- */
+:root{--rol:#cfaec5;--rol-forte:var(--primaria);}
+::-webkit-scrollbar{width:12px;height:12px;}
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner{background:transparent;}
+html::-webkit-scrollbar-track{background:#f5edf2;}
+::-webkit-scrollbar-button{display:none;width:0;height:0;}
+::-webkit-scrollbar-thumb{background:var(--rol);background-clip:padding-box;border:3px solid transparent;border-radius:99px;min-height:40px;min-width:40px;}
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active{background-color:var(--rol-forte);}
+.modal-box::-webkit-scrollbar-track{margin:18px 0;}
+/* Navegadores sem ::-webkit-scrollbar (Firefox) */
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--rol) transparent;}}
+/* Tabelas que rolam: canto direito arredondado como o esquerdo, com a faixa do cabeçalho
+   seguindo por trás da barra, que só começa abaixo dele */
+@media (min-width:761px){
+  .card.pacientes-card, .card.atend-card, .tabela-painel, .pedidos-card .pedidos-rolagem, .table-wrap.fixar-tabela{
+    background:linear-gradient(var(--tab-cab) 0 var(--cab-h),#fff var(--cab-h))!important;}
+  :is(.card.pacientes-card, .card.atend-card, .tabela-painel, .pedidos-card .pedidos-rolagem, .table-wrap.fixar-tabela)::-webkit-scrollbar-track{margin:calc(var(--cab-h) + 4px) 0 10px;}
+}
+/* Altura do cabeçalho de cada tabela, usada na faixa e no início da barra */
+.card.pacientes-card, .card.atend-card{--cab-h:40px;}
+.tabela-painel{--cab-h:34px;}
+.pedidos-card .pedidos-rolagem{--cab-h:29px;}
+.table-wrap.fixar-tabela{--cab-h:38px;}
+.table-wrap:has(> .tabela-funcionamento){overflow-y:hidden;}

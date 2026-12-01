@@ -40,6 +40,9 @@ export function AdminAtendimentosPage({ query }) {
     catch (x) { toast(x.message, true); }
   }
 
+  // Cor alternada linha a linha, contínua entre os horários
+  const ordem = new Map(grupos.flatMap((g) => g.itens).map((a, i) => [a.id, i]));
+
   return (
     <AdminShell ativa="atendimentos">
       <div className="page-title">
@@ -63,7 +66,7 @@ export function AdminAtendimentosPage({ query }) {
               <div key={g.hora} className="hora-grupo atend-grupo">
                 <div className="hora-rotulo">{g.hora}<span className="muted">até {g.ate}</span></div>
                 <div className="hora-pacientes">
-                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} setModal={setModal} presenca={presenca} pagar={pagar} />)}
+                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} alternada={ordem.get(a.id) % 2 === 1} setModal={setModal} presenca={presenca} pagar={pagar} />)}
                 </div>
               </div>
             ))}
@@ -84,11 +87,11 @@ export function AdminAtendimentosPage({ query }) {
  * Uma linha da tabela. Situação: só "Compareceu" ou "Faltou" (o que a clínica
  * marcou) ou "—". Ações: Compareceu, Faltou e Registrar evolução.
  */
-function LinhaAtendimento({ a, setModal, presenca, pagar }) {
+function LinhaAtendimento({ a, alternada, setModal, presenca, pagar }) {
   const cancelado = a.status === "CANCELADO" || a.status === "CANCELAMENTO_SOLICITADO";
   const situacao = a.status === "REALIZADO" ? <Chip color="verde">Compareceu</Chip> : a.status === "FALTA" ? <Chip color="vermelho">Faltou</Chip> : <span className="muted">—</span>;
   return (
-    <div className={`atend-linha ${cancelado ? "cancelada" : ""}`}>
+    <div className={`atend-linha ${cancelado ? "cancelada" : ""} ${alternada ? "alternada" : ""}`}>
       <div className="atend-paciente">
         <a href={`#/admin/pacientes/${a.paciente_id}`} className="hora-nome">{a.nome_completo}</a>
         {cancelado && <span className="muted" style={{ fontSize: 12 }}>Cancelado{a.motivo_cancelamento ? `: ${a.motivo_cancelamento}` : ""}</span>}

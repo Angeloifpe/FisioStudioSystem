@@ -212,7 +212,6 @@
 .tabela-painel .hora-linha > *{padding:8px 14px;display:flex;align-items:center;min-width:0;}
 .tabela-painel .hora-linha > * + *{border-left:1px solid var(--borda);}
 .tabela-painel .hora-linha:only-child{flex:1;}
-.tabela-painel .hora-linha:not(.alternada):hover,.tabela-painel .hora-linha.alternada:hover{background:#f3e6f0;}
 .tabela-painel .tabela-cabecalho{position:sticky;top:0;z-index:2;animation:none;}
 .tabela-painel .tabela-cabecalho .hora-rotulo,.tabela-painel .tabela-cabecalho .hora-linha,.tabela-painel .tabela-cabecalho .hora-linha:hover{
   background:#ecdde8;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--primaria-escura);}

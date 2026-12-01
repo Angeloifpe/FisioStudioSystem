@@ -8,6 +8,7 @@ import "./estilos/responsivo-ajustes.css";
 import "./estilos/agenda.css";
 import "./estilos/documentos.css";
 import "./estilos/movimento.css";
+import "./estilos/tabelas.css";
 import "./estilos/escala.css";
 import "./escala";
 import { App } from "./App";
