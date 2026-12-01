@@ -164,3 +164,10 @@ html::-webkit-scrollbar-track{background:#f5edf2;}
   /* Espaço para o card crescer sem ser cortado pela coluna */
   .inicio-cols > .col-side.inicio-lado{padding:6px 8px;margin:-6px -8px;}
 }
+
+/* ---------- Agenda > Abrir horários ---------- */
+.abrir-check{display:flex;align-items:center;gap:9px;margin:0 0 8px;font-size:14px;cursor:pointer;}
+.abrir-check input{width:18px;height:18px;accent-color:var(--primaria);}
+.abrir-aval{display:flex;flex-direction:column;gap:4px;}
+.abrir-linha{display:grid;grid-template-columns:80px 1fr 1fr;gap:10px;align-items:center;font-size:14px;}
+.abrir-linha :is(input,select){width:100%;min-width:0;padding:5px 12px;border:1px solid var(--borda);border-radius:10px;background:#fff;font:inherit;color:inherit;}

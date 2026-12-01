@@ -44,17 +44,36 @@ export function NovoHorarioModal({ open, onClose, diaInicial }) {
   );
 }
 
-export function AbrirGradeModal({ seg, onClose }) {
-  const [de, setDe] = useState(chaveDia(new Date() > seg ? new Date() : seg));
-  const [ate, setAte] = useState(chaveDia(addDias(seg, 34)));
+const DIAS_ABRIR = [[1, "Segunda"], [2, "Terça"], [3, "Quarta"], [4, "Quinta"], [5, "Sexta"]];
+const AVALIACOES_PADRAO = { 1: ["10:00", 60], 2: ["10:30", 30], 3: ["10:00", 60], 4: ["10:30", 30], 5: ["", 60] };
+
+// Abre de uma vez as aulas da grade de pilates e as avaliações de um período
+export function AbrirHorariosModal({ onClose }) {
+  const [de, setDe] = useState(chaveDia(new Date()));
+  const [ate, setAte] = useState(chaveDia(addDias(new Date(), 60)));
+  const [pilates, setPilates] = useState(true);
+  const [aval, setAval] = useState(AVALIACOES_PADRAO);
+  const avaliacoes = DIAS_ABRIR.filter(([d]) => aval[d][0]).map(([d]) => ({ dia_semana: d, inicio: aval[d][0], minutos: aval[d][1] }));
   return (
-    <ModalAcao open onClose={onClose} title="Abrir aulas de pilates da grade" subtitle="Abre todas as aulas da grade no período (até 120 dias). Pula feriados e o que já existe."
-      textoBotao="Abrir aulas" acao={() => POST("/pilates/grade/abrir", { de, ate })} sucesso={(r) => `${r.aulas_abertas} aula(s) aberta(s).`}>
+    <ModalAcao open onClose={onClose} title="Abrir horários" subtitle="Abre as aulas e avaliações do período (até 120 dias). Pula feriados, o que já existe e o que não cabe no funcionamento."
+      textoBotao="Abrir horários" acao={() => POST("/horarios/abrir-periodo", { de, ate, pilates, avaliacoes })}
+      sucesso={(r) => `${r.aulas_abertas} aula(s) de pilates e ${r.avaliacoes_abertas} avaliação(ões) aberta(s).`}>
       <div className="field-row">
-        <Field label="De" required><input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></Field>
-        <Field label="Até" required><input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></Field>
+        <Field label="De" required><input type="date" min={chaveDia(new Date())} value={de} onChange={(e) => setDe(e.target.value)} /></Field>
+        <Field label="Até" required><input type="date" min={de} value={ate} onChange={(e) => setAte(e.target.value)} /></Field>
       </div>
-      <InfoBadge>Os alunos com horário fixo entram automaticamente nas aulas novas das suas turmas.</InfoBadge>
+      <label className="abrir-check"><input type="checkbox" checked={pilates} onChange={(e) => setPilates(e.target.checked)} /> Aulas de pilates da grade</label>
+      <div className="abrir-aval">
+        <strong>Avaliações de fisioterapia</strong>
+        <small className="muted">Deixe o horário em branco nos dias sem avaliação.</small>
+        {DIAS_ABRIR.map(([d, nome]) => (
+          <div key={d} className="abrir-linha">
+            <span>{nome}</span>
+            <input type="time" step="300" aria-label={`Início da avaliação de ${nome}`} value={aval[d][0]} onChange={(e) => setAval({ ...aval, [d]: [e.target.value, aval[d][1]] })} />
+            <select aria-label={`Duração da avaliação de ${nome}`} value={aval[d][1]} onChange={(e) => setAval({ ...aval, [d]: [aval[d][0], Number(e.target.value)] })}>{[30, 40, 45, 50, 60, 90].map((x) => <option key={x} value={x}>{x} min</option>)}</select>
+          </div>
+        ))}
+      </div>
     </ModalAcao>
   );
 }
