@@ -48,7 +48,7 @@ export function AdminAtendimentosPage({ query }) {
       <div className="page-title">
         <div><h1>Atendimentos</h1><p className="page-desc">Atendimentos do dia: presença, falta, evolução, agendar, remarcar e cancelar.</p><p>{fmtDiaLongo(deChave(dia))}{ehHoje(deChave(dia)) ? " · hoje" : ""}</p></div>
         <div className="actions">
-          <Button size="sm" onClick={() => setModal({ tipo: "agendar" })}>Agendar paciente</Button>
+          <Button size="sm" onClick={() => setModal({ tipo: "agendar" })}>Agendar paciente manualmente</Button>
         </div>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
