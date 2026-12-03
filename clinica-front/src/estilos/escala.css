@@ -1,0 +1,61 @@
+/* ================= Escala e tamanho da tela (carregado por último) =================
+   --tela-h / --tela-w: altura e largura da janela em px de CSS, já descontado o zoom
+   que src/escala.js aplica em telas grandes. Use no lugar de 100vh / 100dvh / 100vw. */
+:root{
+  --zf:1;
+  --tela-h:calc(100vh / var(--zf));
+  --tela-w:calc(100vw / var(--zf));
+}
+@supports (height:100dvh){
+  /* dvh: no celular, desconta a barra de endereço que aparece e some */
+  :root{--tela-h:calc(100dvh / var(--zf));}
+}
+
+/* Texto nunca vaza da caixa: palavras longas (e-mails, nomes) quebram */
+body{overflow-wrap:break-word;}
+.table td,.agenda-tabela td,.hora-nome,.kv dd,.sininho-item span{overflow-wrap:anywhere;}
+
+/* Tabela em cartões (celular): o texto quebra linha em vez de ser cortado */
+@media (max-width:760px){
+  .table td{white-space:normal;text-align:right;}
+  .table td:before{flex-shrink:0;max-width:45%;text-align:left;}
+}
+
+/* Notebook pequeno e projetor (1024 a 1200px): coluna lateral mais estreita, para a
+   coluna principal (formulários, horários) não ficar espremida */
+@media (min-width:901px) and (max-width:1200px){
+  .col-side{width:320px;}
+  .cols{gap:24px;}
+  .queixa-linha{grid-template-columns:1fr 1fr;}
+  .form-actions.linha .btn{min-width:240px;}
+}
+
+/* Modal de funcionamento e grade: tabela com espaço para as aulas */
+.tabela-funcionamento td{vertical-align:top;}
+.tabela-funcionamento td:first-child,.tabela-funcionamento td:nth-child(2) > div{white-space:nowrap;}
+
+/* Grade de horários (modal Funcionamento e grade): retirar (×) e adicionar */
+.grade-horarios{gap:8px;}
+.grade-chip{padding-right:6px;gap:4px;}
+.grade-chip button{border:none;background:transparent;color:var(--primaria);width:20px;height:20px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1;padding:0;}
+.grade-chip button:hover{background:rgba(141,84,118,.15);}
+.grade-add{border:1.5px dashed var(--lilas-input);background:#fff;color:var(--primaria);cursor:pointer;}
+.grade-add:hover{background:var(--lilas-claro);}
+.grade-nova{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.grade-nova input{border:1.5px solid var(--lilas-input);border-radius:10px;padding:6px 8px;font-size:14px;color:var(--ameixa-escura);}
+.grade-confirma{margin-top:16px;flex-wrap:wrap;align-items:center;}
+
+/* O modal de funcionamento e grade precisa de mais largura para os horários */
+.modal-box.wide:has(.tabela-funcionamento){max-width:920px;}
+
+/* Descrição curta da tela, abaixo do título de cada aba */
+.page-title p.page-desc{font-size:14.5px;line-height:1.4;margin-top:4px;color:var(--texto-secundario);}
+/* Com descrição e mais uma linha (data, total), as listas que ocupam a tela ficam um pouco mais baixas */
+@media (min-width:901px){
+  .page-content:has(> .page-title p.page-desc + p){--tela-h:calc(100vh / var(--zf) - 22px);}
+  @supports (height:100dvh){ .page-content:has(> .page-title p.page-desc + p){--tela-h:calc(100dvh / var(--zf) - 22px);} }
+}
+.page-title p.page-desc + p{font-size:14px;margin-top:2px;}
+@media (max-width:640px){ .page-title p.page-desc{font-size:13.5px;} }
+.page-title p.page-desc:last-child{margin-top:2px;}

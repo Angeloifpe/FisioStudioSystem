@@ -1,0 +1,233 @@
+/* ---------- Painel: atendimentos de hoje por horário ---------- */
+.tabela-horarios{display:flex;flex-direction:column;}
+.hora-grupo{display:flex;gap:18px;align-items:flex-start;padding:14px 0;}
+.hora-grupo + .hora-grupo{border-top:1px solid var(--borda);}
+.hora-rotulo{width:76px;flex-shrink:0;font-weight:700;font-size:17px;color:var(--ameixa-escura);display:flex;flex-direction:column;line-height:1.2;}
+.hora-rotulo .muted{font-size:12px;font-weight:500;}
+.hora-pacientes{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;}
+.hora-linha{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(150px,1fr) minmax(150px,1fr);gap:8px 14px;align-items:center;}
+.hora-nome{font-weight:600;font-size:15px;color:var(--ameixa-escura);}
+.hora-tipo,.hora-status{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+@media (max-width:640px){
+  .hora-grupo{gap:12px;}
+  .hora-rotulo{width:56px;font-size:15px;}
+  .hora-linha{grid-template-columns:1fr;gap:4px;}
+  .hora-pacientes{gap:14px;}
+}
+
+
+/* ---------- Atendimentos do dia: tabela agrupada por horário ---------- */
+.atend-cab,.atend-linha{column-gap:14px;}
+.atend-cab{display:grid;grid-template-columns:80px minmax(150px,1.2fr) minmax(140px,1fr) minmax(130px,1fr) minmax(220px,1.6fr);
+  padding:0 0 10px;border-bottom:1px solid var(--borda);}
+.atend-cab span{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--texto-secundario);font-weight:600;}
+.atend-linha{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(140px,1fr) minmax(130px,1fr) minmax(220px,1.6fr);align-items:start;row-gap:6px;}
+.atend-grupo .hora-pacientes{gap:14px;}
+.atend-grupo .hora-pacientes > .atend-linha + .atend-linha{padding-top:14px;border-top:1px dashed var(--borda);}
+.atend-paciente{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.atend-paciente a.hora-nome:hover{color:var(--primaria);text-decoration:underline;}
+.atend-acoes{gap:6px 10px;}
+.atend-linha.cancelada .atend-paciente,.atend-linha.cancelada .hora-tipo{opacity:.6;}
+@media (max-width:1200px){
+  .atend-cab{display:none;}
+  .atend-linha{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);}
+  .atend-acoes{grid-column:1 / -1;}
+}
+@media (max-width:900px){
+  .atend-linha{grid-template-columns:1fr;}
+}
+
+/* Ficha do paciente: filtros das listas (ordem e data) */
+.ficha-filtros{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--borda);}
+.ficha-filtro-data{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--texto-secundario);}
+.ficha-filtro-data input{border:1.5px solid var(--lilas-input);border-radius:12px;padding:7px 10px;font-size:14px;color:var(--ameixa-escura);background:#fff;}
+
+/* Atendimentos (computador): a tabela cabe na tela e rola por dentro, com o cabeçalho fixo */
+@media (min-width:901px){
+  .card.atend-card{max-height:calc(var(--tela-h) - 300px);min-height:220px;overflow-y:auto;padding-top:0;}
+  :where(.alt-1000) .card.atend-card{max-height:calc(var(--tela-h) - 250px);}
+  .atend-card .atend-cab{position:sticky;top:0;z-index:2;background:#fff;padding-top:18px;}
+}
+
+/* Painel sem atendimentos: mensagem no centro do card */
+.painel-vazio{display:flex;align-items:center;justify-content:center;min-height:180px;}
+.painel-vazio .empty-state{padding:20px;}
+@media (min-width:901px){ .painel-vazio{min-height:calc(var(--tela-h) - 470px);} }
+
+/* Painel (computador): o card "Atendimentos de hoje" ocupa a altura que sobra na tela;
+   a lista rola por dentro e a página não rola (com ou sem atendimentos) */
+@media (min-width:901px){
+  .painel-card{height:calc(var(--tela-h) - 406px);min-height:220px;}
+  :where(.alt-1000) .painel-card{height:calc(var(--tela-h) - 366px);}
+  .painel-card .tabela-horarios{flex:0 1 auto;min-height:0;max-height:none;overflow-y:auto;}
+  .painel-card .painel-vazio{flex:1;min-height:0;}
+}
+
+/* Pedidos: as duas tabelas cabem na tela (computador); cada uma rola por dentro */
+.pedidos-tabelas{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}
+.pedido-cel{display:flex;flex-direction:column;align-items:flex-start;gap:5px;}
+.pedido-cel .chip{font-size:11.5px;padding:3px 10px;}
+.pedido-cel .btn-text{font-size:12px;padding:0;text-align:left;}
+.pedido-cel small{font-size:12px;}
+.pedido-antigo{text-decoration:line-through;color:var(--ajuda);}
+.pedido-novo{font-weight:600;color:var(--primaria);}
+@media (max-width:900px){.pedidos-tabela .pedido-cel{align-items:flex-end;text-align:right;} .pedido-cel .btn-text{text-align:right;}}
+/* Computador: duas tabelas lado a lado, da mesma altura, centralizadas; cada uma rola por dentro */
+@media (min-width:901px){
+  .pedidos-tabelas{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;}
+  .card.pedidos-card{padding:20px;display:flex;flex-direction:column;min-width:0;}
+  .pedidos-tabela{table-layout:fixed;}
+  .pedidos-tabela .c-pac{width:31%;} .pedidos-tabela .c-hor{width:22%;} .pedidos-tabela .c-sit{width:23%;} .pedidos-tabela .c-mot{width:24%;}
+  .pedidos-tabela th{font-size:11px;padding:8px;} .pedidos-tabela td{font-size:13px;line-height:1.35;padding:11px 8px;vertical-align:top;}
+  .pedidos-tabela .chip{white-space:normal;line-height:1.25;border-radius:12px;}
+  .pedidos-vazio{flex:1;display:flex;align-items:center;justify-content:center;min-height:160px;}
+}
+@media (min-width:901px) and (max-width:1200px){
+  .card.pedidos-card{padding:14px;} .pedidos-tabelas{gap:14px;}
+  .pedidos-tabela td{font-size:12px;padding:9px 5px;} .pedidos-tabela th{font-size:10px;letter-spacing:.3px;padding:8px 5px;} .pedido-cel .chip{font-size:10.5px;padding:3px 7px;}
+}
+@media (min-width:901px) and (min-height:560px){
+  .pedidos-tabelas{height:calc(var(--tela-h) - 290px);min-height:260px;grid-template-rows:minmax(0,1fr);}
+  :where(.alt-1000) .pedidos-tabelas{height:calc(var(--tela-h) - 244px);}
+  .pedidos-card{min-height:0;}
+  .pedidos-card .secao-titulo{flex-shrink:0;}
+  .pedidos-rolagem{overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto;}
+  .pedidos-rolagem .table th{position:sticky;top:0;z-index:1;background:#fff;}
+}
+
+/* Pacientes (computador): a lista cabe na tela e rola por dentro, com o cabeçalho fixo */
+@media (min-width:901px) and (min-height:560px){
+  .card.pacientes-card{max-height:calc(var(--tela-h) - 300px);min-height:200px;overflow-y:auto;padding-top:0;}
+  :where(.alt-1000) .card.pacientes-card{max-height:calc(var(--tela-h) - 260px);}
+  .pacientes-card .table th{position:sticky;top:0;z-index:1;background:#fff;padding-top:20px;}
+}
+
+/* Ficha do paciente: Ações compactas (botões lado a lado) */
+.ficha-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.ficha-acoes h3{flex-basis:100%;margin-bottom:2px;}
+.ficha-acoes .btn{flex:1 1 140px;padding:9px 14px;font-size:14px;}
+
+/* Ficha (computador): tudo cabe na tela; a lista da aba rola por dentro do card
+   (filtros fixos no topo) e a lateral rola sozinha se precisar */
+@media (min-width:901px) and (min-height:560px){
+  .ficha-cols{height:calc(var(--tela-h) - var(--ficha-topo, 330px));min-height:320px;align-items:stretch;}
+  .ficha-principal,.ficha-lateral{min-height:0;height:100%;}
+  .ficha-principal > .tabs-sub{flex-shrink:0;}
+  .ficha-principal > .card{flex:0 1 auto;min-height:0;overflow-y:auto;padding-top:0;}
+  .ficha-principal > .card::before{content:"";display:block;height:20px;}
+  .ficha-principal .ficha-filtros{position:sticky;top:0;z-index:2;background:#fff;padding-top:12px;margin-top:-12px;}
+  .ficha-lateral{overflow-y:auto;padding-right:2px;}
+  .ficha-lateral > .card{flex-shrink:0;}
+}
+@media (min-width:901px) and (min-height:560px){
+  :where(.alt-1000) .ficha-cols{--ficha-topo:262px;}
+  .ficha-lateral .card-sm{padding:14px 16px;}
+  .ficha-lateral .secao-titulo{margin-bottom:6px!important;}
+  .ficha-lateral .list-row{padding:6px 0;}
+  .ficha-lateral .kv{gap:3px 12px;font-size:13px;}
+  .ficha-lateral h3{font-size:18px!important;}
+}
+/* Telas baixas (altura útil até 800px): lateral ainda mais justa para caber sem rolar */
+@media (min-width:901px) and (min-height:560px){
+  :where(.alt-800) .ficha-lateral{gap:10px!important;}
+  :where(.alt-800) .ficha-lateral .card-sm{padding:10px 14px;}
+  :where(.alt-800) .ficha-lateral .list-row{padding:3px 0;}
+  :where(.alt-800) .ficha-lateral .list-row strong{font-size:13px;}
+  :where(.alt-800) .ficha-lateral .chip{padding:2px 10px;font-size:12px;}
+  :where(.alt-800) .ficha-lateral .kv{gap:1px 10px;font-size:12.5px;}
+  :where(.alt-800) .ficha-lateral h3{font-size:17px!important;}
+  :where(.alt-800) .ficha-acoes .btn{padding:7px 10px;font-size:13px;flex-basis:120px;}
+}
+
+/* Início do paciente (computador): "Atendimentos da semana" ocupa a altura que sobra
+   na coluna; a lista rola por dentro e a página não rola */
+@media (min-width:901px) and (min-height:560px){
+  .inicio-cols{align-items:flex-start;}
+  .inicio-col{height:calc(var(--tela-h) - 230px);min-height:360px;}
+  :where(.alt-1000) .inicio-col{height:calc(var(--tela-h) - 200px);}
+  .inicio-col > .card{flex-shrink:0;}
+  .card.inicio-semana{flex:1 1 auto;min-height:200px;display:flex;flex-direction:column;}
+  .inicio-semana .inicio-lista{flex:1;min-height:0;overflow-y:auto;}
+  .inicio-semana > .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 230px);min-height:360px;overflow-y:auto;}
+  /* Com remarcações: a página cresce; a lista mantém a altura de uma tela e as remarcações ficam abaixo */
+  .inicio-cols.com-remarcacoes .inicio-col{height:auto;}
+  .inicio-cols.com-remarcacoes .card.inicio-semana{flex:none;height:calc(var(--tela-h) - 230px - 190px);min-height:360px;}
+  :where(.alt-1000) .inicio-cols > .col-side{max-height:calc(var(--tela-h) - 200px);}
+}
+
+/* Início: card dos horários fixos de pilates */
+.fixos-card{display:flex;flex-direction:column;gap:16px;}
+.fixos-lista{display:flex;flex-direction:column;}
+.fixo-linha{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--borda,#efe3ea);}
+.fixo-linha:first-child{border-top:none;padding-top:0;}
+.fixo-linha strong{display:block;font-size:15px;}
+.fixo-linha small{display:block;font-size:13px;}
+.fixo-dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;}
+.fixo-dias .turma-btn{justify-content:center;}
+.inicio-semana-filtro{margin:2px 0 10px;}
+.inicio-semana-filtro .seletor-dia{flex-wrap:wrap;}
+/* Home do paciente: coluna lateral com um card por modalidade */
+.inicio-lado{display:flex;flex-direction:column;gap:20px;}
+
+/* Ficha do paciente: tabela para fixar turma de pilates (dias x horários) */
+.fixar-tabela{max-height:calc(var(--tela-h) - 330px);overflow:auto;}
+.fixar-tabela .table th,.fixar-tabela .table td{text-align:center;padding:6px;}
+.fixar-tabela .table th:first-child,.fixar-tabela .table td:first-child{text-align:left;}
+.fixar-tabela .turma-btn{width:100%;min-width:76px;justify-content:center;flex-direction:column;gap:0;padding:6px 8px;}
+.fixar-tabela .turma-btn small{font-size:11px;}
+
+/* Agendar pela clínica: horários livres da semana em tabela */
+.horarios-semana{display:flex;flex-direction:column;gap:10px;}
+.horarios-semana-nav{display:flex;align-items:center;gap:10px;}
+.horarios-semana-nav strong{font-size:14px;}
+.btn-text.btn-text-perigo{color:var(--vermelho,#a33a3a);}
+
+/* Pagamento (simulação) e aviso de não devolução */
+.confirma-aviso{font-size:12px;line-height:1.35;color:var(--vermelho,#a33a3a);margin:0;}
+.pagamento-opcoes{display:flex;gap:10px;flex-wrap:wrap;}
+.pagamento-opcoes .radio-card{flex:1 1 200px;}
+.pix-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:1.5px solid var(--lilas-input,#e6d3df);border-radius:16px;padding:14px;}
+.pix-qr{width:150px;height:150px;flex:0 0 150px;border-radius:8px;}
+.pix-dados{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
+.pix-chave{display:block;width:100%;font-size:11px;word-break:break-all;background:var(--creme,#faf4ee);border-radius:8px;padding:8px;max-height:72px;overflow:auto;}
+@media (max-width:900px){ :where(.alt-800) .confirma-aviso{font-size:11px;} }
+
+/* Pagamento: valor, instrução do Pix e aviso de cancelado sem pagamento */
+.pagamento-valor{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:var(--lilas-claro,#f3e8ef);border-radius:14px;padding:10px 14px;font-size:14px;}
+.pagamento-valor strong{font-size:22px;color:var(--ameixa-escura,#4a2240);}
+.pix-instrucao{flex:1 1 100%;display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:13px;border-top:1px solid var(--lilas-input,#e6d3df);padding-top:10px;}
+.aviso-sem-pagamento{align-items:center;flex-wrap:wrap;gap:10px;}
+
+/* Painel, "Atendimentos de hoje": cabeçalho, divisões de linhas e colunas e linhas alternadas */
+.tabela-painel{border:1px solid var(--borda);border-radius:14px;overflow-x:clip;}
+.painel-card .tabela-painel{padding-right:0;}
+.tabela-painel .hora-grupo{flex-shrink:0;gap:0;padding:0;align-items:stretch;}
+.tabela-painel .hora-grupo + .hora-grupo{border-top:1px solid #d9c6d4;}
+.tabela-painel .hora-rotulo{width:112px;padding:10px 14px;border-right:1px solid var(--borda);background:#fbf6fa;}
+.tabela-painel .hora-pacientes{gap:0;}
+.tabela-painel .hora-linha{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:0;align-items:stretch;background:#fff;}
+.tabela-painel .hora-linha + .hora-linha{border-top:1px solid var(--borda);}
+.tabela-painel .hora-linha.alternada{background:#f9f2f7;}
+.tabela-painel .hora-linha > *{padding:8px 14px;display:flex;align-items:center;min-width:0;}
+.tabela-painel .hora-linha > * + *{border-left:1px solid var(--borda);}
+.tabela-painel .hora-linha:only-child{flex:1;}
+.tabela-painel .tabela-cabecalho{position:sticky;top:0;z-index:2;animation:none;}
+.tabela-painel .tabela-cabecalho .hora-rotulo,.tabela-painel .tabela-cabecalho .hora-linha,.tabela-painel .tabela-cabecalho .hora-linha:hover{
+  background:#ecdde8;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--primaria-escura);}
+.tabela-painel .tabela-cabecalho .hora-rotulo{justify-content:center;}
+@media (max-width:640px){
+  .tabela-painel .hora-rotulo{width:74px;padding:10px;}
+  .tabela-painel .hora-linha{grid-template-columns:minmax(0,1fr);padding:8px 0;}
+  .tabela-painel .hora-linha > *{padding:3px 12px;}
+  .tabela-painel .hora-linha > * + *{border-left:none;}
+  .tabela-painel .tabela-cabecalho .hora-linha > * + *{display:none;}
+}
+@media (min-width:901px) and (max-width:1200px){.painel-card{height:calc(var(--tela-h) - 418px);} :where(.alt-1000) .painel-card{height:calc(var(--tela-h) - 378px);}}
+
+/* Painel: título e link acima do card da tabela */
+.secao-titulo.painel-titulo{margin:0 4px 10px;min-height:36px;align-items:center;}
+
+/* Painel: a tabela fica direto no fundo da página, sem card branco */
+.tabela-painel{background:#fff;box-shadow:0 8px 24px -16px rgba(75,42,69,.18);}
+.painel-card .painel-vazio{border:1px solid var(--borda);border-radius:14px;background:rgba(255,255,255,.6);}

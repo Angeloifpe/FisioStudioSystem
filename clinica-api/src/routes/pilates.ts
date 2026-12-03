@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../config';
 import { query, queryOne, transacao } from '../db';
 import { ErroHttp, naoEncontrado } from '../erros';
 import { autenticar, somente, usuarioDe } from '../middlewares/auth';
 
 /**
  * Pilates: turmas que podem ser fixadas e horários fixos dos alunos.
- * Regras (no banco): até 2 aulas regulares por semana, em dias diferentes;
- * até 2 horários fixos por aluno, de segunda a sexta.
+ * Regras (no banco): até 4 aulas regulares por semana, em dias diferentes;
+ * até 4 horários fixos por aluno, de segunda a sexta (024).
  */
 export const pilatesRoutes = Router();
 pilatesRoutes.use(autenticar);
@@ -46,9 +47,9 @@ pilatesRoutes.get('/fixos', async (req, res) => {
 
 /**
  * Fixa uma turma (dia_semana 1 = segunda ... 5 = sexta; hora "HH:MM").
- * O aluno fixa para si; a cliente informa paciente_id. Avisa o outro lado.
+ * Só a clínica fixa, troca ou desfaz turmas (o aluno pede a mudança a ela). Avisa o aluno.
  */
-pilatesRoutes.post('/fixos', async (req, res) => {
+pilatesRoutes.post('/fixos', somente('ADMIN'), async (req, res) => {
   const u = usuarioDe(req);
   const dados = z.object({
     dia_semana: z.coerce.number().int().min(1).max(5, 'A clínica funciona de segunda a sexta'),
@@ -71,7 +72,7 @@ pilatesRoutes.post('/fixos', async (req, res) => {
 });
 
 /** Desfaz o horário fixo e cancela as aulas futuras reservadas por ele. Avisa o outro lado. */
-pilatesRoutes.delete('/fixos/:id', async (req, res) => {
+pilatesRoutes.delete('/fixos/:id', somente('ADMIN'), async (req, res) => {
   const u = usuarioDe(req);
   const id = String(req.params.id);
   const fixo = await queryOne('SELECT paciente_id FROM pilates_fixos WHERE id = $1 AND ativo', [id]);
@@ -85,20 +86,66 @@ pilatesRoutes.delete('/fixos/:id', async (req, res) => {
   res.json({ id, aulas_canceladas: canceladas });
 });
 
+/**
+ * Troca o horário fixo por outro dia e/ou hora, numa só transação: desfaz o atual
+ * (cancela as aulas futuras dele) e fixa o novo. Se o novo não puder ser fixado
+ * (turma cheia, limite da semana...), nada muda. Avisa o outro lado.
+ */
+pilatesRoutes.put('/fixos/:id', somente('ADMIN'), async (req, res) => {
+  const u = usuarioDe(req);
+  const id = String(req.params.id);
+  const dados = z.object({
+    dia_semana: z.coerce.number().int().min(1).max(5, 'A clínica funciona de segunda a sexta'),
+    hora: z.string().regex(/^\d{2}:\d{2}$/, 'Use HH:MM'),
+  }).parse(req.body);
+  const atual = await queryOne<{ paciente_id: string; dia_semana: number; hora: string }>(
+    `SELECT paciente_id, dia_semana, to_char(hora, 'HH24:MI') AS hora FROM pilates_fixos WHERE id = $1 AND ativo`, [id]);
+  if (!atual || (u.papel !== 'ADMIN' && atual.paciente_id !== u.pacienteId)) throw naoEncontrado('Horário fixo');
+  if (atual.dia_semana === dados.dia_semana && atual.hora === dados.hora) throw new ErroHttp(400, 'Escolha um dia ou horário diferente do atual');
+
+  const fixo = await transacao(async (c) => {
+    await c.query('SELECT fn_desfazer_fixo($1)', [id]);
+    const r = await c.query('SELECT fn_fixar_pilates($1, $2::smallint, $3::time) AS id', [atual.paciente_id, dados.dia_semana, dados.hora]);
+    const f = await c.query(`SELECT ${camposFixo} FROM pilates_fixos f WHERE f.id = $1`, [r.rows[0].id]);
+    await c.query('SELECT fn_notificar_fixo($1, $2, $3)', [
+      r.rows[0].id, u.papel === 'ADMIN' ? 'PACIENTE' : 'ADMIN', f.rows[0].aulas_reservadas,
+    ]);
+    return f.rows[0];
+  });
+  res.json(fixo);
+});
+
 const nomesDias = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
 
 /** Grade semanal das aulas de pilates (nesses horários não se marca fisioterapia). */
 pilatesRoutes.get('/grade', async (_req, res) => {
-  const aulas = await query<{ dia_semana: number; inicio: string; fim: string; capacidade: number }>(
-    `SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim, capacidade
+  const aulas = await query<{ dia_semana: number; inicio: string; fim: string; capacidade: number; aceita_remarcacao: boolean }>(
+    `SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim, capacidade, aceita_remarcacao
        FROM pilates_grade ORDER BY dia_semana, inicio`,
   );
   res.json([1, 2, 3, 4, 5].map((dia) => ({
     dia_semana: dia,
     dia: nomesDias[dia],
-    aulas: aulas.filter((a) => a.dia_semana === dia).map(({ inicio, fim, capacidade }) => ({ inicio, fim, capacidade })),
+    aulas: aulas.filter((a) => a.dia_semana === dia).map(({ inicio, fim, capacidade, aceita_remarcacao }) => ({ inicio, fim, capacidade, aceita_remarcacao })),
   })));
+});
+
+/** Cliente escolhe se a turma (dia + horário da grade) aceita alunos remarcados. */
+pilatesRoutes.patch('/grade/remarcacao', somente('ADMIN'), async (req, res) => {
+  const dados = z.object({
+    dia_semana: z.number().int().min(1).max(5),
+    inicio: hora,
+    aceita: z.boolean(),
+  }).parse(req.body);
+  const r = await queryOne(
+    `UPDATE pilates_grade SET aceita_remarcacao = $3
+      WHERE dia_semana = $1 AND inicio = $2::time
+      RETURNING dia_semana, to_char(inicio, 'HH24:MI') AS inicio, aceita_remarcacao`,
+    [dados.dia_semana, dados.inicio, dados.aceita],
+  );
+  if (!r) throw naoEncontrado('Turma da grade');
+  res.json(r);
 });
 
 /**
@@ -152,6 +199,7 @@ pilatesRoutes.put('/grade', somente('ADMIN'), async (req, res) => {
     inicio: hora,
     fim: hora,
     capacidade: z.number().int().min(1).max(8, 'Máximo de 8 alunos por turma').optional(),
+    aceita_remarcacao: z.boolean().optional(),
   }).refine((a) => a.fim > a.inicio, { message: 'O fim precisa ser depois do início', path: ['fim'] }))
     .min(1, 'Informe pelo menos uma aula').max(60).parse(req.body);
 
@@ -162,18 +210,50 @@ pilatesRoutes.put('/grade', somente('ADMIN'), async (req, res) => {
     }
   }
 
-  await transacao(async (c) => {
+  const removidas = await transacao(async (c) => {
+    // Turmas que já existiam mantêm a escolha de aceitar remarcação (se não vier outra)
+    const antes = new Map((await c.query(`SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, aceita_remarcacao FROM pilates_grade`)).rows
+      .map((g) => [`${g.dia_semana}|${g.inicio}`, g.aceita_remarcacao as boolean]));
     await c.query('DELETE FROM pilates_grade');
     // Sem capacidade informada: a padrão da clínica
     await c.query(
-      `INSERT INTO pilates_grade (dia_semana, inicio, fim, capacidade)
-       SELECT g.dia, g.inicio, g.fim, COALESCE(g.capacidade, (SELECT capacidade_padrao_pilates FROM config_clinica))
-         FROM unnest($1::smallint[], $2::time[], $3::time[], $4::smallint[]) AS g(dia, inicio, fim, capacidade)`,
+      `INSERT INTO pilates_grade (dia_semana, inicio, fim, capacidade, aceita_remarcacao)
+       SELECT g.dia, g.inicio, g.fim, COALESCE(g.capacidade, (SELECT capacidade_padrao_pilates FROM config_clinica)), g.aceita
+         FROM unnest($1::smallint[], $2::time[], $3::time[], $4::smallint[], $5::boolean[]) AS g(dia, inicio, fim, capacidade, aceita)`,
       [aulas.map((a) => a.dia_semana), aulas.map((a) => a.inicio), aulas.map((a) => a.fim),
-        aulas.map((a) => a.capacidade ?? null)],
+        aulas.map((a) => a.capacidade ?? null),
+        aulas.map((a) => a.aceita_remarcacao ?? antes.get(`${a.dia_semana}|${a.inicio}`) ?? true)],
     );
+    // Aulas futuras que saíram da grade e não têm nenhum agendamento: saem da agenda.
+    // As que têm alunos continuam (a clínica decide pela Agenda).
+    const r = await c.query(
+      `DELETE FROM horarios h
+        WHERE h.modalidade = 'PILATES' AND h.inicio > now()
+          AND NOT EXISTS (SELECT 1 FROM pilates_grade g
+                           WHERE g.dia_semana = fn_dia_semana(h.inicio) AND g.inicio = fn_hora_local(h.inicio))
+          AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = h.id)`,
+    );
+    return r.rowCount ?? 0;
   });
-  res.json({ mensagem: 'Grade de pilates atualizada', aulas });
+  res.json({ mensagem: 'Grade de pilates atualizada', aulas, aulas_vazias_removidas: removidas });
+});
+
+/**
+ * Abre as aulas de UM horário da grade que acabou de ser adicionado, de hoje até
+ * a data da última aula de pilates já aberta (ou 60 dias, se não houver nenhuma).
+ * Assim o horário novo acompanha o resto da agenda, sem abrir semanas a mais.
+ */
+pilatesRoutes.post('/grade/abrir-horario', somente('ADMIN'), async (req, res) => {
+  const { dia_semana, inicio } = z.object({ dia_semana: z.number().int().min(1).max(5), inicio: hora }).parse(req.body);
+  const r = await queryOne<{ n: number; ate: string }>(
+    `WITH lim AS (
+       SELECT LEAST(COALESCE(max((h.inicio AT TIME ZONE $3)::date), current_date + 60), current_date + 120) AS ate
+         FROM horarios h WHERE h.modalidade = 'PILATES' AND h.inicio > now()
+     )
+     SELECT fn_abrir_aulas_pilates_horario($1::smallint, $2::time, current_date, lim.ate) AS n, lim.ate::text AS ate FROM lim`,
+    [dia_semana, inicio, config.timezone],
+  );
+  res.status(201).json({ aulas_abertas: r?.n ?? 0, ate: r?.ate });
 });
 
 /** Cliente abre de uma vez todas as aulas da grade num período (pula feriados e o que já existe). */

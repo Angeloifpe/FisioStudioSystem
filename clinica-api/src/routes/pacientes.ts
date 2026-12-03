@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { gerarHashSenha } from '../senha';
 import { Router } from 'express';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
@@ -43,9 +43,9 @@ pacientesRoutes.get('/:id', async (req, res) => {
   );
   if (!paciente) throw naoEncontrado('Paciente');
 
-  const [avaliacoes, mudancas] = await Promise.all([
+  const [avaliacoes, mudancas, queixa] = await Promise.all([
     query(
-      `SELECT a.id, a.resultado, a.avaliacao_para, a.liberado_para, a.observacoes, a.avaliado_em, h.inicio AS data_avaliacao
+      `SELECT a.id, a.agendamento_id, a.resultado, a.avaliacao_para, a.liberado_para, a.observacoes, a.avaliado_em, h.inicio AS data_avaliacao
          FROM avaliacoes a
          JOIN agendamentos ag ON ag.id = a.agendamento_id
          JOIN horarios h ON h.id = ag.horario_id
@@ -60,9 +60,15 @@ pacientesRoutes.get('/:id', async (req, res) => {
         ORDER BY alterado_em DESC`,
       [req.params.id],
     ),
+    queryOne(
+      `SELECT queixa_principal, to_char(inicio_sintomas, 'YYYY-MM-DD') AS inicio_sintomas,
+              diagnostico_clinico, sem_diagnostico, atualizado_em
+         FROM queixas_pacientes WHERE paciente_id = $1`,
+      [req.params.id],
+    ),
   ]);
 
-  res.json({ ...paciente, avaliacoes, mudancas_situacao: mudancas });
+  res.json({ ...paciente, avaliacoes, mudancas_situacao: mudancas, queixa: queixa ?? null });
 });
 
 const edicaoSchema = z.object({
@@ -74,6 +80,8 @@ const edicaoSchema = z.object({
   /** Quanto dura a sessão de fisioterapia deste paciente (30 a 60 min, de 5 em 5). */
   duracao_fisioterapia_min: z.number().int().min(30, 'Mínimo de 30 minutos').max(60, 'Máximo de 60 minutos')
     .multipleOf(5, 'Use múltiplos de 5 minutos').optional(),
+  /** Aluno que não vem toda semana: marca aulas avulsas de pilates. */
+  pilates_flexivel: z.boolean().optional(),
 }).strict();
 
 /** Edita dados cadastrais (a situação muda só pelas rotas próprias). */
@@ -96,17 +104,71 @@ pacientesRoutes.patch('/:id', async (req, res) => {
   res.json(atualizado);
 });
 
-/** Reabrir (nova avaliação), dar alta ou interromper o tratamento. */
+/**
+ * Cadastro de paciente feito pela clínica. O paciente entra aguardando
+ * avaliação, com uma senha temporária (aparece só nesta resposta) que ele
+ * troca no primeiro acesso.
+ */
+pacientesRoutes.post('/', async (req, res) => {
+  const dados = z.object({
+    nome_completo: z.string().trim().min(3, 'Informe o nome completo').max(150),
+    email: z.string().trim().toLowerCase().email('E-mail inválido'),
+    cpf: z.string().transform((v) => v.replace(/\D/g, '')).pipe(z.string().length(11, 'CPF deve ter 11 dígitos')),
+    data_nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data de nascimento'),
+    telefone: z.string().trim().min(8, 'Telefone inválido').max(20),
+    endereco: z.string().trim().max(255).optional(),
+  }).parse(req.body);
+
+  const senhaTemporaria = gerarSenhaTemporaria();
+  const criado = await transacao(async (c) => {
+    const u = await c.query(
+      `INSERT INTO usuarios (email, senha_hash, papel, senha_temporaria_expira_em)
+       VALUES ($1, $2, 'PACIENTE', now() + interval '7 days')
+       RETURNING id, senha_temporaria_expira_em AS expira_em`,
+      [dados.email, await gerarHashSenha(senhaTemporaria)],
+    );
+    const p = await c.query(
+      `INSERT INTO pacientes (usuario_id, nome_completo, cpf, data_nascimento, telefone, endereco)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [u.rows[0].id, dados.nome_completo, dados.cpf, dados.data_nascimento, dados.telefone.replace(/\D/g, '') || dados.telefone, dados.endereco || null],
+    );
+    return { id: p.rows[0].id as string, expira_em: u.rows[0].expira_em };
+  });
+
+  res.status(201).json({ id: criado.id, email: dados.email, senha_temporaria: senhaTemporaria, expira_em: criado.expira_em });
+});
+
+/** Exclui o paciente e todos os dados dele (não tem volta). */
+pacientesRoutes.delete('/:id', async (req, res) => {
+  const id = z.string().uuid().parse(req.params.id);
+  const existe = await queryOne('SELECT nome_completo FROM pacientes WHERE id = $1', [id]);
+  if (!existe) throw naoEncontrado('Paciente');
+  await transacao((c) => c.query('SELECT fn_excluir_paciente($1)', [id]));
+  res.json({ excluido: true, nome_completo: existe.nome_completo });
+});
+
+/**
+ * Muda a situação: matricular (LIBERADO, com as modalidades), dar alta ou
+ * interromper o tratamento. Reabrir (aguardando avaliação) continua aceito pela API.
+ */
 pacientesRoutes.post('/:id/situacao', async (req, res) => {
-  const { situacao, motivo } = z.object({
-    situacao: z.enum(['AGUARDANDO_AVALIACAO', 'ALTA', 'INTERROMPIDO']),
+  const { situacao, motivo, pilates, fisioterapia } = z.object({
+    situacao: z.enum(['LIBERADO', 'AGUARDANDO_AVALIACAO', 'ALTA', 'INTERROMPIDO']),
     motivo: z.string().trim().max(1000).optional(),
+    pilates: z.boolean().optional(),
+    fisioterapia: z.boolean().optional(),
   }).parse(req.body);
 
   const paciente = await transacao(async (c) => {
-    await c.query('SELECT fn_mudar_situacao_paciente($1, $2, $3, $4)', [
-      req.params.id, situacao, motivo ?? null, usuarioDe(req).id,
-    ]);
+    if (situacao === 'LIBERADO') {
+      await c.query('SELECT fn_matricular_paciente($1, $2, $3, $4, $5)', [
+        req.params.id, pilates ?? false, fisioterapia ?? false, motivo ?? null, usuarioDe(req).id,
+      ]);
+    } else {
+      await c.query('SELECT fn_mudar_situacao_paciente($1, $2, $3, $4)', [
+        req.params.id, situacao, motivo ?? null, usuarioDe(req).id,
+      ]);
+    }
     // Avisa o paciente (reabertura, alta ou interrupção)
     await c.query(`SELECT fn_notificar_paciente('SITUACAO_ALTERADA', $1)`, [req.params.id]);
     const r = await c.query('SELECT id, nome_completo, situacao FROM pacientes WHERE id = $1', [req.params.id]);
@@ -155,7 +217,7 @@ pacientesRoutes.post('/:id/senha-temporaria', async (req, res) => {
        FROM pacientes p
       WHERE p.id = $1 AND p.usuario_id = u.id
       RETURNING u.email, u.senha_temporaria_expira_em AS expira_em`,
-    [req.params.id, await bcrypt.hash(senhaTemporaria, 10), validade_horas],
+    [req.params.id, await gerarHashSenha(senhaTemporaria), validade_horas],
   );
   if (!atualizado) throw naoEncontrado('Paciente');
 
@@ -169,7 +231,9 @@ pacientesRoutes.get('/:id/historico', async (req, res) => {
 
   const [agendamentos, registros] = await Promise.all([
     query(
-      `SELECT a.id, h.modalidade, h.inicio, h.fim, a.status, a.experimental,
+      `SELECT a.id, h.modalidade, h.inicio, h.fim, a.status, a.experimental, a.avaliacao_para, a.pagamento_escolhido, a.pagamento_confirmado_em,
+              ((a.experimental OR h.modalidade = 'AVALIACAO') AND a.status = 'AGENDADO'
+                AND a.pagamento_confirmado_em IS NULL AND a.pago_em IS NULL) AS aguardando_pagamento,
               a.reposicao_de, a.reposicao_liberada, a.motivo_cancelamento
          FROM agendamentos a JOIN horarios h ON h.id = a.horario_id
         WHERE a.paciente_id = $1

@@ -1,0 +1,275 @@
+import { useState, useEffect } from "react";
+import { Modal, ModalAcao } from "../../../componentes/Modal";
+import { Button, Carregando, Chip, ErroBox, Field, InfoBadge } from "../../../componentes/basicos";
+import { useApp } from "../../../componentes/contexto";
+import { useCarregar } from "../../../hooks/useCarregar";
+
+import { DEL, GET, PATCH, POST, PUT } from "../../../servicos/api";
+import { MOD } from "../../../utils/constantes";
+import { addDias, chaveDia, deChave, fmtDataBR, fmtQuando, hoje, isoLocal } from "../../../utils/datas";
+
+export function NovoHorarioModal({ open, onClose, diaInicial }) {
+  const [modalidade, setModalidade] = useState("AVALIACAO");
+  const [dia, setDia] = useState(diaInicial && deChave(diaInicial) > hoje() ? diaInicial : chaveDia(addDias(new Date(), 1)));
+  const [ini, setIni] = useState("08:00");
+  const [dur, setDur] = useState(60);
+  const grade = useCarregar(() => (open ? GET("/pilates/grade") : null), [open]);
+  useEffect(() => { setDur(modalidade === "FISIOTERAPIA" ? 30 : 60); }, [modalidade]);
+  if (!open) return null;
+  const [h, m] = ini.split(":").map(Number);
+  const inicio = deChave(dia); inicio.setHours(h || 0, m || 0, 0, 0);
+  const fim = new Date(inicio.getTime() + dur * 60000);
+  const diaSemana = ((deChave(dia).getDay() + 6) % 7) + 1;
+  // Quarta à tarde a clínica não abre: só ela abre horários avulsos de fisioterapia
+  const quartaTarde = modalidade === "FISIOTERAPIA" && diaSemana === 3 && (h || 0) >= 12;
+  const aulasDoDia = (grade.dados || []).find((g) => g.dia_semana === diaSemana)?.aulas || [];
+  return (
+    <ModalAcao open onClose={onClose} title="Novo horário" subtitle="Abra um horário na agenda. Ele precisa caber no horário de funcionamento do dia."
+      textoBotao="Abrir horário" acao={() => POST("/horarios", { modalidade, inicio: isoLocal(inicio), fim: isoLocal(fim), ...(quartaTarde ? { excecao_funcionamento: true } : {}) })}
+      sucesso={`Horário aberto: ${MOD[modalidade]} em ${fmtQuando(inicio)}.`}>
+      <Field label="Atendimento" required>
+        <select value={modalidade} onChange={(e) => setModalidade(e.target.value)}><option value="AVALIACAO">Avaliação</option><option value="FISIOTERAPIA">Fisioterapia</option><option value="PILATES">Pilates</option></select>
+      </Field>
+      <div className="field-row">
+        <Field label="Dia" required><input type="date" min={chaveDia(new Date())} value={dia} onChange={(e) => setDia(e.target.value)} /></Field>
+        <Field label="Início" required><input type="time" value={ini} step="300" onChange={(e) => setIni(e.target.value)} /></Field>
+        <Field label="Duração" required>
+          <select value={dur} onChange={(e) => setDur(Number(e.target.value))}>{[30, 40, 45, 50, 60, 90].map((x) => <option key={x} value={x}>{x} min</option>)}</select>
+        </Field>
+      </div>
+      {modalidade === "PILATES" && <InfoBadge>Aula de pilates só nos horários da grade.{aulasDoDia.length ? ` Neste dia: ${aulasDoDia.map((a) => a.inicio).join(", ")}.` : " Não há aulas na grade neste dia."}</InfoBadge>}
+      {quartaTarde && <InfoBadge>Quarta à tarde a clínica não abre. Este horário de fisioterapia será uma exceção e aparece para os pacientes marcarem.</InfoBadge>}
+      {modalidade === "FISIOTERAPIA" && !quartaTarde && <InfoBadge>Fisioterapia não pode cair nas aulas da grade de pilates. O paciente também pode marcar sozinho só pelo início, sem a clínica abrir horário.</InfoBadge>}
+    </ModalAcao>
+  );
+}
+
+const DIAS_ABRIR = [[1, "Segunda"], [2, "Terça"], [3, "Quarta"], [4, "Quinta"], [5, "Sexta"]];
+const AVALIACOES_PADRAO = { 1: ["10:00", 60], 2: ["10:30", 30], 3: ["10:00", 60], 4: ["10:30", 30], 5: ["", 60] };
+
+// Abre de uma vez as aulas da grade de pilates e as avaliações de um período
+export function AbrirHorariosModal({ onClose }) {
+  const [de, setDe] = useState(chaveDia(new Date()));
+  const [ate, setAte] = useState(chaveDia(addDias(new Date(), 60)));
+  const [pilates, setPilates] = useState(true);
+  const [aval, setAval] = useState(AVALIACOES_PADRAO);
+  const avaliacoes = DIAS_ABRIR.filter(([d]) => aval[d][0]).map(([d]) => ({ dia_semana: d, inicio: aval[d][0], minutos: aval[d][1] }));
+  return (
+    <ModalAcao open onClose={onClose} title="Abrir horários" subtitle="Abre as aulas e avaliações do período (até 120 dias). Pula feriados, o que já existe e o que não cabe no funcionamento."
+      textoBotao="Abrir horários" acao={() => POST("/horarios/abrir-periodo", { de, ate, pilates, avaliacoes })}
+      sucesso={(r) => `${r.aulas_abertas} aula(s) de pilates e ${r.avaliacoes_abertas} avaliação(ões) aberta(s).`}>
+      <div className="field-row">
+        <Field label="De" required><input type="date" min={chaveDia(new Date())} value={de} onChange={(e) => setDe(e.target.value)} /></Field>
+        <Field label="Até" required><input type="date" min={de} value={ate} onChange={(e) => setAte(e.target.value)} /></Field>
+      </div>
+      <label className="abrir-check"><input type="checkbox" checked={pilates} onChange={(e) => setPilates(e.target.checked)} /> Aulas de pilates da grade</label>
+      <div className="abrir-aval">
+        <strong>Avaliações de fisioterapia</strong>
+        <small className="muted">Deixe o horário em branco nos dias sem avaliação.</small>
+        {DIAS_ABRIR.map(([d, nome]) => (
+          <div key={d} className="abrir-linha">
+            <span>{nome}</span>
+            <input type="time" step="300" aria-label={`Início da avaliação de ${nome}`} value={aval[d][0]} onChange={(e) => setAval({ ...aval, [d]: [e.target.value, aval[d][1]] })} />
+            <select aria-label={`Duração da avaliação de ${nome}`} value={aval[d][1]} onChange={(e) => setAval({ ...aval, [d]: [aval[d][0], Number(e.target.value)] })}>{[30, 40, 45, 50, 60, 90].map((x) => <option key={x} value={x}>{x} min</option>)}</select>
+          </div>
+        ))}
+      </div>
+    </ModalAcao>
+  );
+}
+
+export function VagasModal({ h, onClose }) {
+  const [cap, setCap] = useState(h.capacidade);
+  const ocup = h.capacidade - h.vagas_restantes;
+  return (
+    <ModalAcao open onClose={onClose} title="Vagas desta aula" subtitle={`Pilates · ${fmtQuando(h.inicio)} · ${ocup} aluno(s) agendado(s)`} textoBotao="Salvar"
+      acao={() => PATCH(`/horarios/${h.id}`, { capacidade: Number(cap) })} sucesso="Vagas atualizadas.">
+      <Field label="Vagas (1 a 8)" hint={`Não dá para ficar abaixo dos ${ocup} já agendados.`}>
+        <select value={cap} onChange={(e) => setCap(e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n} disabled={n < ocup}>{n}</option>)}</select>
+      </Field>
+    </ModalAcao>
+  );
+}
+
+export function FeriadosModal({ onClose }) {
+  const lista = useCarregar(() => GET("/feriados"), []);
+  const [data, setData] = useState("");
+  const [nome, setNome] = useState("");
+  const [tipo, setTipo] = useState("MUNICIPAL");
+  const [erro, setErro] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+  const { toast } = useApp();
+  async function adicionar(e) {
+    e.preventDefault(); setErro(null); setEnviando(true);
+    try { const r = await POST("/feriados", { data, nome, tipo }); toast(`Feriado cadastrado. ${r.atendimentos_cancelados} atendimento(s) cancelado(s) e avisado(s).`); setData(""); setNome(""); lista.recarregar(); }
+    catch (x) { setErro(x); } finally { setEnviando(false); }
+  }
+  async function remover(f) {
+    try { await DEL(`/feriados/${f.data}`); toast("Feriado removido."); lista.recarregar(); } catch (x) { setErro(x); }
+  }
+  return (
+    <Modal open onClose={() => onClose()} title="Feriados" subtitle="Sem atendimento em feriado. Cadastrar um feriado cancela os atendimentos do dia e avisa os pacientes, sem remarcação." wide>
+      <form onSubmit={adicionar} style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 18 }}>
+        <div className="field-row">
+          <Field label="Data" required><input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></Field>
+          <Field label="Nome" required><input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: São João" required /></Field>
+          <Field label="Tipo"><select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="MUNICIPAL">Municipal</option><option value="FACULTATIVO">Ponto facultativo</option><option value="ESTADUAL">Estadual</option><option value="NACIONAL">Nacional</option><option value="OUTRO">Outro</option></select></Field>
+        </div>
+        <ErroBox erro={erro} />
+        <div><Button type="submit" size="sm" carregando={enviando}>Cadastrar feriado</Button></div>
+      </form>
+      {lista.carregando && <Carregando />}
+      <div className="lista-simples" style={{ maxHeight: 320, overflowY: "auto" }}>
+        {(lista.dados || []).map((f) => (
+          <div key={f.data} className="list-row">
+            <span style={{ width: 96, fontWeight: 600 }}>{fmtDataBR(f.data)}</span>
+            <span style={{ flex: 1 }}>{f.nome} <small className="muted">· {f.tipo.toLowerCase()}</small></span>
+            <button className="btn-text" style={{ fontSize: 13 }} onClick={() => remover(f)}>Remover</button>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+/** Funcionamento e grade: horários das aulas de pilates de cada dia, com adicionar e retirar. */
+export function FuncionamentoModal({ onClose }) {
+  const { toast } = useApp();
+  const d = useCarregar(async () => {
+    const [func, grade, fixos] = await Promise.all([GET("/horarios/funcionamento"), GET("/pilates/grade"), GET("/pilates/turmas/alunos-fixos")]);
+    return { func, grade, fixos };
+  }, []);
+  const [adicionando, setAdicionando] = useState(null); // dia_semana
+  const [novaHora, setNovaHora] = useState("");
+  const [retirar, setRetirar] = useState(null); // { dia, aula, fixos }
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState(null);
+
+  const dias = d.dados
+    ? d.dados.func.filter((x) => x.dia_semana <= 5 || x.aberto).map((x) => ({ ...x, aulas: d.dados.grade.find((g) => g.dia_semana === x.dia_semana)?.aulas || [] }))
+    : [];
+  const gradeAtual = () => d.dados.grade.flatMap((g) => g.aulas.map((a) => ({ dia_semana: g.dia_semana, inicio: a.inicio, fim: a.fim, capacidade: a.capacidade, aceita_remarcacao: a.aceita_remarcacao })));
+  const somaMin = (h, min) => { const [hh, mm] = h.split(":").map(Number); const t = Math.min(hh * 60 + mm + min, 23 * 60 + 59); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+
+  async function salvar(lista, abrirAulas) {
+    setSalvando(true); setErro(null);
+    try {
+      const r = await PUT("/pilates/grade", lista);
+      let abertas = 0;
+      // Só o horário novo ganha aulas na agenda (até onde as outras aulas já estão abertas)
+      if (abrirAulas) abertas = (await POST("/pilates/grade/abrir-horario", abrirAulas)).aulas_abertas;
+      return { ...r, abertas };
+    } finally { setSalvando(false); }
+  }
+
+  async function adicionar(dia) {
+    const doDia = dias.find((x) => x.dia_semana === dia);
+    if (!/^\d{2}:\d{2}$/.test(novaHora)) { setErro(new Error("Escolha o horário")); return; }
+    const fimAula = somaMin(novaHora, 60);
+    if (!doDia.faixas.some((f) => novaHora >= f.abre && fimAula <= f.fecha)) {
+      setErro(new Error(`${novaHora} fica fora do funcionamento de ${doDia.dia} (${doDia.aberto ? doDia.faixas.map((f) => `${f.abre} às ${f.fecha}`).join(" e ") : "fechado"}). A aula dura 1 hora.`));
+      return;
+    }
+    if (doDia.aulas.some((a) => a.inicio === novaHora)) { setErro(new Error(`${doDia.dia} já tem aula às ${novaHora}`)); return; }
+    try {
+      const r = await salvar([...gradeAtual(), { dia_semana: dia, inicio: novaHora, fim: fimAula }], { dia_semana: dia, inicio: novaHora });
+      toast(r.abertas
+        ? `Horário ${novaHora} adicionado na ${doDia.dia}. ${r.abertas} aula(s) aberta(s) na agenda.`
+        : `Horário ${novaHora} adicionado na ${doDia.dia}, mas nenhuma aula foi aberta: nas próximas semanas esse horário já está ocupado por outro atendimento na agenda (ou é feriado).`, !r.abertas);
+      setAdicionando(null); setNovaHora(""); d.recarregar();
+    } catch (x) { setErro(x); }
+  }
+
+  // Turmas mais difíceis podem deixar de receber alunos remarcados (vale na hora)
+  const [mudandoRemarcacao, setMudandoRemarcacao] = useState(null);
+  async function mudarRemarcacao(dia, aula, aceita) {
+    setMudandoRemarcacao(`${dia.dia_semana}|${aula.inicio}`); setErro(null);
+    try {
+      await PATCH("/pilates/grade/remarcacao", { dia_semana: dia.dia_semana, inicio: aula.inicio, aceita });
+      toast(aceita ? `${aula.inicio} de ${dia.dia} volta a receber remarcações.` : `${aula.inicio} de ${dia.dia} não recebe mais remarcações.`);
+      d.recarregar();
+    } catch (x) { setErro(x); } finally { setMudandoRemarcacao(null); }
+  }
+
+  async function confirmarRetirada() {
+    const { dia, aula } = retirar;
+    try {
+      const lista = gradeAtual().filter((a) => !(a.dia_semana === dia.dia_semana && a.inicio === aula.inicio));
+      const r = await salvar(lista, false);
+      toast(`Horário ${aula.inicio} retirado da ${dia.dia}.${r.aulas_vazias_removidas ? ` ${r.aulas_vazias_removidas} aula(s) sem alunos saíram da agenda.` : ""}`);
+      setRetirar(null); d.recarregar();
+    } catch (x) { setErro(x); }
+  }
+
+  return (
+    <Modal open onClose={onClose} title="Funcionamento e grade da clínica" subtitle="Horário de atendimento e horários das aulas de pilates de cada dia da semana." wide>
+      {d.carregando && !d.dados && <Carregando />}
+      <ErroBox erro={d.erro || erro} />
+      {d.dados && (
+        <div className="table-wrap">
+          <table className="table tabela-funcionamento">
+            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Horários</th><th>Aceita remarcação</th></tr></thead>
+            <tbody>
+              {dias.map((x) => (
+                <tr key={x.dia_semana}>
+                  <td data-label="Dia" style={{ fontWeight: 600, textTransform: "capitalize" }}>{x.dia}</td>
+                  <td data-label="Funcionamento">{x.aberto ? x.faixas.map((f) => <div key={f.abre}>{f.abre} às {f.fecha}</div>) : <Chip color="cinza">Fechado</Chip>}</td>
+                  <td data-label="Horários">
+                    <div className="ag-tags grade-horarios">
+                      {x.aulas.map((a) => (
+                        <span key={a.inicio} className="chip chip-roxo grade-chip">
+                          {a.inicio}
+                          <button type="button" aria-label={`Retirar ${a.inicio} de ${x.dia}`} title="Retirar horário" disabled={salvando}
+                            onClick={() => { setErro(null); setAdicionando(null); setRetirar({ dia: x, aula: a, fixos: d.dados.fixos.filter((f) => f.dia_semana === x.dia_semana && f.hora === a.inicio) }); }}>×</button>
+                        </span>
+                      ))}
+                      {!x.aulas.length && adicionando !== x.dia_semana && <span className="muted">Sem horários</span>}
+                      {x.aberto && adicionando !== x.dia_semana && (
+                        <button type="button" className="chip grade-add" onClick={() => { setErro(null); setRetirar(null); setNovaHora(""); setAdicionando(x.dia_semana); }}>+ Adicionar</button>
+                      )}
+                      {adicionando === x.dia_semana && (
+                        <span className="grade-nova">
+                          <input type="time" step="600" value={novaHora} onChange={(e) => setNovaHora(e.target.value)} aria-label={`Novo horário de ${x.dia}`} autoFocus />
+                          <Button size="sm" carregando={salvando} onClick={() => adicionar(x.dia_semana)}>Adicionar</Button>
+                          <Button size="sm" variant="text" onClick={() => { setAdicionando(null); setErro(null); }}>Voltar</Button>
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td data-label="Aceita remarcação">
+                    <div className="ag-tags grade-horarios">
+                      {x.aulas.map((a) => (
+                        <label key={a.inicio} className={`chip grade-remarcacao ${a.aceita_remarcacao ? "chip-verde" : "chip-cinza"}`} title={a.aceita_remarcacao ? "Recebe alunos remarcados" : "Não recebe alunos remarcados"}>
+                          <input type="checkbox" checked={!!a.aceita_remarcacao} disabled={!!mudandoRemarcacao} onChange={(e) => mudarRemarcacao(x, a, e.target.checked)} />
+                          {a.inicio}
+                        </label>
+                      ))}
+                      {!x.aulas.length && <span className="muted">—</span>}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {retirar && (
+        <div className="aviso-box grade-confirma">
+          <div style={{ flex: 1 }}>
+            <strong>Retirar o horário {retirar.aula.inicio} de {retirar.dia.dia}?</strong>
+            <p style={{ marginTop: 4 }}>
+              Novas aulas deixam de ser abertas nesse horário e as aulas futuras sem alunos saem da agenda.
+              {retirar.fixos.length > 0
+                ? ` ${retirar.fixos.length} aluno(s) têm turma fixa nesse horário (${retirar.fixos.map((f) => f.nome_completo).join(", ")}): as aulas já marcadas continuam até você mudar a turma deles.`
+                : " Ninguém tem turma fixa nesse horário."}
+            </p>
+          </div>
+          <div className="modal-acoes" style={{ marginTop: 0 }}>
+            <Button size="sm" variant="outline" onClick={() => setRetirar(null)}>Voltar</Button>
+            <Button size="sm" variant="danger" carregando={salvando} onClick={confirmarRetirada}>Retirar horário</Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}

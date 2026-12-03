@@ -9,7 +9,10 @@
     "start": "node dist/index.js",
     "criar-admin": "tsx src/scripts/criar-admin.ts",
     "typecheck": "tsc --noEmit",
-    "dados-teste": "tsx src/scripts/dados-teste.ts"
+    "dados-teste": "tsx src/scripts/dados-teste.ts",
+    "preencher-agenda-demo": "tsx src/scripts/preencher-agenda-demo.ts",
+    "cf:dev": "node scripts/cf-dev.mjs",
+    "cf:deploy": "wrangler deploy"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -28,8 +31,13 @@
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "wrangler": "^4.168.0"
   },
   "type": "commonjs",
-  "private": true
+  "private": true,
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261123.1": true
+  }
 }

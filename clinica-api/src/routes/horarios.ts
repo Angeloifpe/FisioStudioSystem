@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../config';
 import { query, queryOne, transacao } from '../db';
 import { ErroHttp, naoEncontrado } from '../erros';
 import { autenticar, somente, usuarioDe } from '../middlewares/auth';
@@ -26,13 +27,15 @@ horariosRoutes.get('/', async (req, res) => {
   const admin = usuarioDe(req).papel === 'ADMIN';
 
   const horarios = await query(
-    `SELECT id, modalidade, inicio, fim, capacidade, bloqueado, vagas_restantes
+    `SELECT id, modalidade, inicio, fim, capacidade, bloqueado, vagas_restantes,
+            (modalidade <> 'PILATES' OR fn_turma_aceita_remarcacao(id)) AS aceita_remarcacao
        FROM vw_horarios_vagas
       WHERE inicio >= COALESCE($1::timestamptz, now())
         AND ($2::timestamptz IS NULL OR inicio < $2)
         AND ($3::modalidade IS NULL OR modalidade = $3)
         AND id IN (SELECT id FROM horarios WHERE NOT cancelado)
-        AND ($4 OR (NOT bloqueado AND vagas_restantes > 0 AND fn_dentro_do_funcionamento(inicio, fim)))
+        AND ($4 OR (NOT bloqueado AND vagas_restantes > 0
+                    AND (fn_dentro_do_funcionamento(inicio, fim) OR id IN (SELECT id FROM horarios WHERE excecao_funcionamento))))
       ORDER BY inicio`,
     [filtros.de ?? null, filtros.ate ?? null, filtros.modalidade ?? null, admin],
   );
@@ -97,6 +100,8 @@ const novoHorario = z.object({
   modalidade: z.enum(modalidades),
   inicio: dataHora,
   fim: dataHora,
+  /** Fisioterapia na quarta à tarde, com a clínica fechada (só a clínica abre). */
+  excecao_funcionamento: z.boolean().default(false),
 });
 
 /** Cliente abre um ou vários horários de uma vez. */
@@ -105,12 +110,60 @@ horariosRoutes.post('/', somente('ADMIN'), async (req, res) => {
   const itens = Array.isArray(lista) ? lista : [lista];
 
   const criados = await query(
-    `INSERT INTO horarios (modalidade, inicio, fim)
-     SELECT * FROM unnest($1::modalidade[], $2::timestamptz[], $3::timestamptz[])
+    `INSERT INTO horarios (modalidade, inicio, fim, excecao_funcionamento)
+     SELECT * FROM unnest($1::modalidade[], $2::timestamptz[], $3::timestamptz[], $4::boolean[])
      RETURNING id, modalidade, inicio, fim, capacidade, bloqueado`,
-    [itens.map((i) => i.modalidade), itens.map((i) => i.inicio), itens.map((i) => i.fim)],
+    [itens.map((i) => i.modalidade), itens.map((i) => i.inicio), itens.map((i) => i.fim), itens.map((i) => i.excecao_funcionamento)],
   );
   res.status(201).json(Array.isArray(lista) ? criados : criados[0]);
+});
+
+const dataDia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use AAAA-MM-DD');
+
+/**
+ * Abre de uma vez as aulas de pilates da grade e as avaliações da semana num período.
+ * Pula feriados, o que já passou, o que já existe e o que não cabe no funcionamento.
+ */
+horariosRoutes.post('/abrir-periodo', somente('ADMIN'), async (req, res) => {
+  const { de, ate, pilates, avaliacoes } = z.object({
+    de: dataDia,
+    ate: dataDia,
+    pilates: z.boolean().default(true),
+    avaliacoes: z.array(z.object({
+      dia_semana: z.number().int().min(1).max(5),
+      inicio: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),
+      minutos: z.number().int().min(15).max(180),
+    })).max(20).default([]),
+  }).refine((d) => d.ate >= d.de, { message: 'A data final precisa ser depois da inicial' })
+    .refine((d) => Date.parse(d.ate) - Date.parse(d.de) <= 120 * 86400000, { message: 'Abra no máximo 120 dias de cada vez' })
+    .parse(req.body);
+
+  res.status(201).json(await transacao(async (c) => {
+    // GREATEST: nunca abre aulas em dias que já passaram
+    const aulas = pilates
+      ? (await c.query(
+        'SELECT CASE WHEN $2::date >= current_date THEN fn_abrir_aulas_pilates(GREATEST($1::date, current_date), $2::date) ELSE 0 END AS n',
+        [de, ate],
+      )).rows[0].n as number
+      : 0;
+    const abertas = await c.query(
+      `INSERT INTO horarios (modalidade, inicio, fim)
+       SELECT 'AVALIACAO', x.inicio, x.fim
+         FROM (SELECT d::date AS dia,
+                      (d::date + g.inicio::time) AT TIME ZONE $3 AS inicio,
+                      (d::date + g.inicio::time + make_interval(mins => g.minutos)) AT TIME ZONE $3 AS fim
+                 FROM generate_series($1::date, $2::date, INTERVAL '1 day') d
+                 JOIN unnest($4::int[], $5::text[], $6::int[]) AS g(dia_semana, inicio, minutos)
+                   ON g.dia_semana = extract(isodow FROM d)) x
+        WHERE x.inicio > now()
+          AND NOT EXISTS (SELECT 1 FROM feriados f WHERE f.data = x.dia)
+          AND fn_dentro_do_funcionamento(x.inicio, x.fim)
+          AND fn_respeita_grade_pilates('AVALIACAO', x.inicio, x.fim)
+       ON CONFLICT DO NOTHING`,
+      [de, ate, config.timezone, avaliacoes.map((a) => a.dia_semana), avaliacoes.map((a) => a.inicio), avaliacoes.map((a) => a.minutos)],
+    );
+    return { aulas_abertas: aulas, avaliacoes_abertas: abertas.rowCount ?? 0 };
+  }));
 });
 
 /** Bloquear ou desbloquear um horário. */

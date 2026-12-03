@@ -9,7 +9,7 @@
  *   (pula horários que já existem).
  * - Precisa que a conta da cliente já exista (npm run criar-admin).
  */
-import bcrypt from 'bcryptjs';
+import { gerarHashSenha } from '../senha';
 import type { PoolClient } from 'pg';
 import { config } from '../config';
 import { pool } from '../db';
@@ -23,6 +23,7 @@ type Modalidade = 'AVALIACAO' | 'FISIOTERAPIA' | 'PILATES';
 async function limpar(c: PoolClient) {
   const ids = `SELECT p.id FROM pacientes p JOIN usuarios u ON u.id = p.usuario_id WHERE u.email LIKE '%' || $1`;
   await c.query(`DELETE FROM notificacoes WHERE paciente_id IN (${ids})`, [DOMINIO]);
+  await c.query(`DELETE FROM documentos WHERE paciente_id IN (${ids})`, [DOMINIO]);
   await c.query(`DELETE FROM registros_atendimento WHERE paciente_id IN (${ids})`, [DOMINIO]);
   await c.query(`DELETE FROM avaliacoes WHERE paciente_id IN (${ids})`, [DOMINIO]);
   await c.query(`DELETE FROM mudancas_situacao WHERE paciente_id IN (${ids})`, [DOMINIO]);
@@ -201,7 +202,7 @@ async function main() {
     // ------------------------------------------------------------------
     // Pacientes
     // ------------------------------------------------------------------
-    const hash = await bcrypt.hash(SENHA, 10);
+    const hash = await gerarHashSenha(SENHA);
     async function paciente(n: number, nome: string, email: string, nascimento: string, endereco: string) {
       const u = await c.query(
         `INSERT INTO usuarios (email, senha_hash, papel) VALUES ($1, $2, 'PACIENTE') RETURNING id`,

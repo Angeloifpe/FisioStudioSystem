@@ -8,8 +8,18 @@ function obrigatorio(nome: string): string {
   return valor;
 }
 
+let urlBancoDoWorker: (() => string) | null = null;
+
+/** Cloudflare Workers: a conexão vem do Hyperdrive, lida a cada requisição. */
+export function usarUrlBancoDoWorker(fn: () => string) {
+  urlBancoDoWorker = fn;
+}
+
 export const config = {
-  databaseUrl: obrigatorio('DATABASE_URL'),
+  /** Lida só quando o pool abre (na Cloudflare vem do Hyperdrive, veja src/worker-env.ts). */
+  get databaseUrl(): string {
+    return urlBancoDoWorker?.() ?? obrigatorio('DATABASE_URL');
+  },
   port: Number(process.env.PORT ?? 3333),
   jwtSecret: obrigatorio('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',

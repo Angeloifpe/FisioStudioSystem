@@ -1,0 +1,120 @@
+/* ================= Celular (até 640px) =================
+   Carregado por último. Tudo aqui vale só no celular: não mexe no computador. */
+@media (max-width:640px){
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+
+  /* ---------- Topo ---------- */
+  .nav-row{padding:14px 0;gap:14px;}
+  .logo-mark{flex:0 1 auto;min-width:0;}
+  .nav-row .logo-mark img{width:108px;}
+  .nav-actions{gap:8px;flex-shrink:0;}
+  .nav-actions .btn{padding:8px 14px;font-size:13px;white-space:nowrap;}
+  .appbar-inner{padding:10px 0;gap:10px;}
+  .appbar .logo-mark{margin-right:0!important;}
+  .appbar .logo-mark img{width:104px;}
+  .appbar-user{gap:8px;flex-shrink:0;}
+  .appbar-user .avatar{width:34px;height:34px;font-size:14px;}
+  .appbar-user .chip{font-size:11px;padding:4px 9px;}
+  .sininho-badge{font-size:11px;}
+  .mobile-admin-nav{padding:6px 2px 8px;}
+
+  /* ---------- Página inicial ---------- */
+  .hero-content{gap:18px;padding:16px 20px;}
+  .hero-badge{width:112px;height:112px;}
+  .hero-badge-wrap{margin-bottom:18px;}
+  .hero h1{font-size:28px;}
+  .hero p.sub{font-size:15px;line-height:1.45;}
+  .hero-actions{gap:10px;max-width:340px;}
+  .hero-actions .btn{padding:13px 20px;font-size:15px;}
+  .hero-services{font-size:14px;padding-bottom:20px;}
+
+  /* ---------- Botões ---------- */
+  .btn{padding:11px 18px;font-size:14px;gap:6px;}
+  .btn-lg{padding:13px 18px;font-size:15px;}
+  .btn-sm{padding:8px 14px;font-size:13px;}
+  .btn-text{font-size:14px;min-height:30px;}
+  .page-title .actions{gap:8px;}
+  .page-title .actions .btn{padding-left:8px;padding-right:8px;white-space:nowrap;}
+
+  /* ---------- Títulos e cartões ---------- */
+  .page-title h1{font-size:24px;}
+  .page-title p{font-size:14px;line-height:1.4;}
+  .card{padding:16px;border-radius:18px;}
+  .modal-title{font-size:20px;}
+  .modal-box{border-radius:20px;}
+  .modal-overlay{padding:12px;}
+  .legend-dot,.chip-dot,.metric-label > :first-child:empty{flex-shrink:0;}
+  .chip{font-size:12px;padding:4px 10px;}
+  .metric-label{line-height:1.25;}
+  .radio-card{padding:12px;border-radius:14px;}
+  .empty-state{padding:24px 12px;}
+  .toast{bottom:76px;width:max-content;max-width:calc(var(--tela-w) - 32px);padding:12px 16px;}
+
+  /* ---------- Campos (16px: o iPhone não dá zoom sozinho ao tocar) ---------- */
+  .field input:not([type=checkbox]):not([type=radio]),.field textarea,.field select,
+  .doc-form .field input,.doc-form .field textarea,.input-wrap input{font-size:16px!important;}
+  .field input,.field select{padding-top:11px;padding-bottom:11px;}
+  .input-wrap{height:46px;padding:0 12px;gap:10px;}
+  .input-wrap .btn-text{flex-shrink:0;}
+  .input-wrap input{min-width:0;}
+
+  /* ---------- Tabelas em cartões ---------- */
+  .table td{gap:10px;}
+  .table td > *{min-width:0;}
+  .table td[data-label="Nome"],.table td[data-label="Funcionamento"],.table td[data-label="Situação"]:has(> :nth-child(2)){
+    display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:end;row-gap:2px;}
+  .table td[data-label="Nome"]::before,.table td[data-label="Funcionamento"]::before,.table td[data-label="Situação"]:has(> :nth-child(2))::before{
+    grid-column:1;grid-row:1 / span 4;justify-self:start;max-width:none;}
+  .table td[data-label="Nome"] > *,.table td[data-label="Funcionamento"] > *,.table td[data-label="Situação"]:has(> :nth-child(2)) > *{grid-column:2;max-width:100%;}
+  .grade-horarios{justify-content:flex-end;gap:6px;}
+  .grade-chip button{width:26px;height:26px;}
+  .page-title h1[style],.page-content h1[style]{font-size:26px!important;}
+  .lista-simples{overflow-x:hidden;}
+  .list-row{gap:8px;}
+  .list-row > span{width:auto!important;min-width:0;font-size:13px;overflow-wrap:anywhere;}
+  .list-row > .btn-text,.list-row > .btn{flex-shrink:0;}
+  .inicio-semana-filtro .seletor-dia > span,.inicio-semana-filtro .seletor-dia > small{flex:1 0 100%;}
+  .pac-chips,.hora-tipo,.hora-status{gap:4px;}
+
+  /* ---------- Calendário de escolher horário: dias fáceis de tocar ---------- */
+  div:has(> .page-content > .cols-escolha){height:auto!important;min-height:var(--tela-h);}
+  .cols-escolha .cal-day{height:32px!important;font-size:14px!important;}
+  .cols-escolha > .col-side-escolha > .card:first-child{min-height:110px!important;}
+  .cols-escolha .confirma-fixa{position:sticky!important;bottom:56px;padding:8px 0!important;background:var(--creme);}
+  .cols-escolha .confirma-fixa .btn{padding-top:12px!important;padding-bottom:12px!important;}
+  .slot-btn{min-height:40px;font-size:13px;}
+
+  /* Cabeçalho das tabelas que continuam em colunas no celular */
+  th{overflow-wrap:normal!important;word-break:keep-all;font-size:10.5px!important;letter-spacing:.1px!important;padding-left:6px!important;padding-right:6px!important;}
+
+  /* Setas, data e "Hoje/Esta semana" na mesma linha */
+  .seletor-dia{gap:4px;flex-wrap:nowrap;max-width:100%;}
+  .seletor-dia input[type=date]{min-width:0;width:140px;padding:7px 8px;}
+  .seletor-dia .cal-nav-btn{padding:6px 8px;min-width:32px;min-height:36px;}
+  .seletor-dia .btn{padding-left:10px;padding-right:10px;white-space:nowrap;flex-shrink:0;}
+
+  /* ---------- Documentos ---------- */
+  .doc-form,.doc-form > *{min-width:0;max-width:100%;}
+  .doc-segmentado{height:44px;}
+  .doc-segmentado button{min-width:0;padding:0 6px;}
+  .doc-form button{min-height:30px;}
+}
+
+/* Celular pequeno (até 340px) */
+@media (max-width:340px){
+  .container{padding:0 12px;}
+  .nav-row{gap:8px;}
+  .nav-row .logo-mark img,.appbar .logo-mark img{width:90px;}
+  .nav-actions{gap:6px;}
+  .nav-actions .btn{padding:7px 10px;font-size:12px;}
+  .appbar-user{gap:6px;}
+  .hero h1{font-size:25px;}
+  .page-title .actions .btn{font-size:12px;}
+  .card{padding:13px;}
+  .seletor-dia input[type=date]{width:122px;font-size:13px;padding:7px 5px;}
+  .seletor-dia .btn{padding-left:7px;padding-right:7px;font-size:12px;}
+  .btn-text{font-size:13px;}
+  .dia-ver{gap:8px!important;}
+  .dia-ver .btn-text{font-size:12px;white-space:nowrap;padding-left:0;padding-right:0;}
+  .table td{padding-left:8px;padding-right:8px;}
+}

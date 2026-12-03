@@ -1,0 +1,34 @@
+// Configuração da Cloudflare Workers (API + front no mesmo endereço).
+// Publicar: npm run cf:deploy   ·   Testar no PC: npm run cf:dev
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fisiostudio",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Front (clinica-front/dist): o que for arquivo é entregue direto; o resto
+  // (/auth, /pacientes, /saude, ...) cai na API.
+  "assets": {
+    "directory": "../clinica-front/dist"
+  },
+
+  // Conexão com o PostgreSQL (Supabase) pelo Hyperdrive.
+  // O id vem do comando "npx wrangler hyperdrive create" (veja DEPLOY-CLOUDFLARE.md).
+  // No "npm run cf:dev" o banco é o DATABASE_URL do .env (o do PC), veja scripts/cf-dev.mjs.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "0b89cab45da544e7a579642e4cacdbaf"
+    }
+  ],
+
+  // Variáveis que não são segredo. JWT_SECRET vai como secret:
+  //   npx wrangler secret put JWT_SECRET
+  "vars": {
+    "JWT_EXPIRES_IN": "7d",
+    "TIMEZONE": "America/Sao_Paulo"
+  },
+
+  "observability": { "enabled": true }
+}

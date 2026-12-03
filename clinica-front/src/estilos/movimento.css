@@ -1,0 +1,208 @@
+/* =============================================================================
+   Textura e movimento
+   - Textura: granulado bem fino + brilhos suaves nas cores da clínica (fundo fixo)
+   - Movimento: entrada das telas em cascata, listas que aparecem em sequência,
+     respostas ao passar o mouse e janelas que abrem com escala suave
+   Só opacity/transform (leve para o navegador). Quem pede menos movimento no
+   sistema (prefers-reduced-motion) fica sem as animações.
+   ============================================================================= */
+
+:root{
+  --ease-suave: cubic-bezier(.22,.61,.36,1);
+  --ease-mola: cubic-bezier(.34,1.56,.64,1);
+  --granulado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .29 0 0 0 0 .16 0 0 0 0 .27 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* ---------- Fundo com textura ---------- */
+html{background:var(--creme);}
+body{background:transparent;}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background-image:var(--granulado);background-size:160px 160px;opacity:.16;
+}
+/* Brilhos suaves que se deslocam bem devagar (sensação de movimento, sem distrair) */
+body::after{
+  content:"";position:fixed;inset:-20%;z-index:-3;pointer-events:none;
+  background:
+    radial-gradient(38% 32% at 12% 8%, rgba(141,84,118,.15), transparent 70%),
+    radial-gradient(34% 30% at 92% 88%, rgba(158,109,156,.16), transparent 70%),
+    radial-gradient(28% 26% at 78% 18%, rgba(232,201,170,.24), transparent 70%);
+  animation:brilhos 38s ease-in-out infinite alternate;
+  will-change:transform;
+}
+@keyframes brilhos{
+  from{transform:translate3d(0,0,0) scale(1);}
+  to{transform:translate3d(-4%,3%,0) scale(1.06);}
+}
+
+/* Barra do topo: degradê leve com o mesmo granulado */
+.appbar{
+  background:
+    var(--granulado),
+    linear-gradient(115deg, #95597c 0%, var(--primaria) 45%, #7a4566 100%);
+  background-size:160px 160px, 100% 100%;
+  background-blend-mode:soft-light, normal;
+}
+.mobile-admin-nav{backdrop-filter:saturate(1.2) blur(6px);}
+
+/* Cards: sombra macia, um pouco mais de profundidade */
+.card{box-shadow:0 1px 2px rgba(75,42,69,.03), 0 8px 24px -14px rgba(75,42,69,.12);
+  background-image:linear-gradient(rgba(255,255,255,.93), rgba(255,255,255,.93)), var(--granulado);background-size:auto, 160px 160px;}
+
+/* ---------- Entrada das telas (cascata) ---------- */
+@keyframes entrar{
+  from{opacity:0;transform:translate3d(0,14px,0);}
+  to{opacity:1;transform:none;}
+}
+@keyframes aparecer{
+  from{opacity:0;transform:translate3d(0,6px,0);}
+  to{opacity:1;transform:none;}
+}
+.page-content > *{animation:entrar .5s var(--ease-suave) backwards;}
+.page-content > *:nth-child(2){animation-delay:.06s;}
+.page-content > *:nth-child(3){animation-delay:.12s;}
+.page-content > *:nth-child(4){animation-delay:.18s;}
+.page-content > *:nth-child(n+5){animation-delay:.22s;}
+/* Colunas e cards de dentro também chegam em sequência */
+.cols > .col, .cols > .col-side{animation:entrar .55s var(--ease-suave) backwards;}
+.cols > .col-side{animation-delay:.1s;}
+.metrics-row > *{animation:entrar .5s var(--ease-suave) backwards;}
+.metrics-row > *:nth-child(2){animation-delay:.05s;}
+.metrics-row > *:nth-child(3){animation-delay:.1s;}
+.metrics-row > *:nth-child(4){animation-delay:.15s;}
+.metrics-row > *:nth-child(n+5){animation-delay:.2s;}
+
+/* Linhas de listas e tabelas aparecem em sequência quando carregam */
+.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr, .tabela-horarios > *{
+  animation:aparecer .4s var(--ease-suave) backwards;
+}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(2){animation-delay:.03s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(3){animation-delay:.06s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(4){animation-delay:.09s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(5){animation-delay:.12s;}
+:is(.ag-item, .atend-linha, .hora-grupo, .list-row, .fixo-linha, .table tbody tr):nth-child(n+6){animation-delay:.15s;}
+
+/* ---------- Respostas ao toque e ao mouse ---------- */
+.btn{transition:transform .2s var(--ease-mola), box-shadow .2s var(--ease-suave), background-color .2s var(--ease-suave), border-color .2s, color .2s, opacity .2s;}
+.btn-primary:not(:disabled):hover{transform:translate3d(0,-1px,0);box-shadow:0 8px 18px -8px rgba(141,84,118,.55);}
+.btn-outline:not(:disabled):hover, .btn-danger-outline:not(:disabled):hover{transform:translate3d(0,-1px,0);}
+.btn:not(:disabled):active{transform:scale(.97);transition-duration:.08s;}
+.btn-text{transition:color .2s, opacity .2s;}
+
+.metric-link, .turma-btn, .slot-btn, .radio-card, .doc-tipo, .grade-chip, .chip{
+  transition:transform .22s var(--ease-mola), box-shadow .22s var(--ease-suave), background-color .2s, border-color .2s, color .2s;
+}
+.metric-link:hover{transform:translate3d(0,-3px,0);box-shadow:0 14px 28px -18px rgba(75,42,69,.35);}
+.turma-btn:not(:disabled):hover, .slot-btn:hover, .radio-card:hover{transform:translate3d(0,-2px,0);box-shadow:0 10px 20px -14px rgba(75,42,69,.35);}
+.slot-btn.selected, .turma-btn.selected, .radio-card.selected{animation:escolhido .35s var(--ease-mola);}
+@keyframes escolhido{0%{transform:scale(.96);}100%{transform:none;}}
+.cal-day{transition:background-color .2s var(--ease-suave), color .2s, transform .2s var(--ease-mola);}
+.cal-day.available:hover{transform:scale(1.06);}
+.cal-day.selected{animation:escolhido .35s var(--ease-mola);}
+
+.table tbody tr, .list-row, a.list-row, .horario-tr{transition:background-color .2s var(--ease-suave);}
+.appbar-tabs a{transition:color .2s, border-color .25s var(--ease-suave);}
+.appbar-tabs a:hover{color:#fff;}
+.tabs-sub button{transition:background-color .2s var(--ease-suave), color .2s, border-color .2s, transform .2s var(--ease-mola);}
+.tabs-sub button:active{transform:scale(.97);}
+input, select, textarea, .input-wrap{transition:border-color .2s var(--ease-suave), box-shadow .2s var(--ease-suave);}
+
+/* ---------- Janelas e avisos ---------- */
+.modal-overlay{animation:fundo-janela .25s var(--ease-suave);backdrop-filter:blur(3px);}
+.modal-box{animation:abrir-janela .38s var(--ease-mola);}
+@keyframes fundo-janela{from{opacity:0;}to{opacity:1;}}
+@keyframes abrir-janela{
+  from{opacity:0;transform:translate3d(0,16px,0) scale(.96);}
+  to{opacity:1;transform:none;}
+}
+.toast{animation:toast-sobe .45s var(--ease-mola);}
+@keyframes toast-sobe{from{opacity:0;transform:translate(-50%,18px) scale(.96);}to{opacity:1;transform:translate(-50%,0);}}
+.aviso-vermelho, .aviso-box, .ok-box{animation:aparecer .35s var(--ease-suave) backwards;}
+
+/* ---------- Telas com fundo ameixa: tela inicial, cadastro, carregamento ---------- */
+.hero, .split-side, .loading-screen.abertura{
+  background:
+    var(--granulado),
+    radial-gradient(60% 55% at 20% 15%, rgba(255,255,255,.10), transparent 70%),
+    radial-gradient(55% 50% at 85% 90%, rgba(75,42,69,.35), transparent 70%),
+    linear-gradient(135deg, #9a5f82 0%, var(--primaria) 50%, #6f3c5c 100%);
+  background-size:160px 160px, 100% 100%, 100% 100%, 100% 100%;
+  background-blend-mode:soft-light, normal, normal, normal;
+}
+/* Tela de troca de senha e outras telas divididas sem a lateral: textura do fundo */
+.split-main{position:relative;}
+
+/* ---------- Abertura da primeira tela ---------- */
+.hero .decor{animation:circulo-entra 1.2s var(--ease-suave) backwards, flutuar 14s ease-in-out 1.2s infinite alternate;}
+.hero .decor:nth-of-type(2){animation-delay:.15s, 1.35s;animation-duration:1.2s, 17s;}
+.hero .decor:nth-of-type(3){animation-delay:.3s, 1.5s;animation-duration:1.2s, 11s;}
+@keyframes circulo-entra{from{opacity:0;transform:scale(.6);}to{opacity:1;transform:none;}}
+@keyframes flutuar{from{transform:translate3d(0,0,0);}to{transform:translate3d(18px,-22px,0);}}
+
+/* Luzes suaves que passeiam pelo fundo */
+.hero-luz{position:absolute;border-radius:50%;pointer-events:none;z-index:1;filter:blur(40px);opacity:.55;}
+.hero-luz-1{width:340px;height:340px;left:8%;top:30%;background:radial-gradient(circle, rgba(255,214,190,.45), transparent 65%);animation:luz-1 18s ease-in-out infinite alternate;}
+.hero-luz-2{width:300px;height:300px;right:6%;top:12%;background:radial-gradient(circle, rgba(222,186,220,.5), transparent 65%);animation:luz-2 22s ease-in-out infinite alternate;}
+@keyframes luz-1{from{transform:translate3d(0,0,0);}to{transform:translate3d(120px,-60px,0);}}
+@keyframes luz-2{from{transform:translate3d(0,0,0);}to{transform:translate3d(-110px,80px,0);}}
+
+.hero-topo{animation:descer .7s var(--ease-suave) .1s backwards;}
+@keyframes descer{from{opacity:0;transform:translate3d(0,-18px,0);}to{opacity:1;transform:none;}}
+
+.hero-badge-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+/* Logo em vidro translúcido: o fundo aparece por trás (logo-creme.png tem fundo transparente) */
+.hero-badge, .abertura-logo{
+  background:linear-gradient(145deg, rgba(255,255,255,.24), rgba(255,255,255,.07));
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.38), inset 0 1px 18px rgba(255,255,255,.18), 0 18px 40px rgba(50,18,42,.33);
+}
+.abertura-logo{border-radius:50%;}
+.abertura-logo img{box-shadow:none!important;}
+/* Espaço até o título: o anel cresce além da logo e não pode encostar no texto */
+.hero-badge-wrap{margin-bottom:36px;}
+:where(.alt-800) .hero-badge-wrap{margin-bottom:30px;}
+@media (min-width:641px){:where(.alt-1000) .hero-content{padding-top:16px;padding-bottom:16px;}}
+@media (max-width:640px){.hero-badge-wrap{margin-bottom:24px;}}
+.hero-badge{position:relative;z-index:1;animation:logo-entra 1s var(--ease-mola) .15s backwards;}
+@keyframes logo-entra{
+  0%{opacity:0;transform:scale(.55) rotate(-8deg);filter:blur(6px);}
+  60%{opacity:1;filter:blur(0);}
+  100%{opacity:1;transform:none;filter:none;}
+}
+.hero-anel{position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(255,255,255,.55);opacity:0;animation:anel 2.8s var(--ease-suave) 1s infinite;pointer-events:none;}
+.hero-anel-2{animation-delay:2.4s;}
+@keyframes anel{0%{opacity:.7;transform:scale(1);}100%{opacity:0;transform:scale(1.45);}}
+
+.hero-titulo{display:block;}
+.hero-palavra{display:inline-block;animation:palavra .8s var(--ease-suave) backwards;animation-delay:calc(.55s + var(--i) * .09s);}
+@keyframes palavra{from{opacity:0;transform:translate3d(0,26px,0);filter:blur(4px);}to{opacity:1;transform:none;filter:none;}}
+.hero p.sub{animation:entrar .8s var(--ease-suave) 1.05s backwards;}
+.hero-actions .btn{animation:botao-entra .7s var(--ease-mola) backwards;}
+.hero-actions .btn:nth-child(1){animation-delay:1.25s;}
+.hero-actions .btn:nth-child(2){animation-delay:1.37s;}
+@keyframes botao-entra{from{opacity:0;transform:translate3d(0,14px,0) scale(.94);}to{opacity:1;transform:none;}}
+.hero-services{animation:servicos 1.1s var(--ease-suave) 1.55s backwards;}
+@keyframes servicos{from{opacity:0;letter-spacing:6px;}to{opacity:.85;letter-spacing:1.5px;}}
+.hero-actions .btn-cream:not(:disabled):hover{transform:translate3d(0,-2px,0);box-shadow:0 12px 26px -12px rgba(0,0,0,.35);}
+.hero-actions .btn-outline-light:not(:disabled):hover{transform:translate3d(0,-2px,0);}
+
+/* Cadastro: lateral entra junto */
+.split-side > *{animation:entrar .6s var(--ease-suave) backwards;}
+.split-side > *:nth-child(2){animation-delay:.08s;}
+.split-side > *:nth-child(3){animation-delay:.16s;}
+.split-side > *:nth-child(n+4){animation-delay:.24s;}
+.split-side .decor{animation:circulo-entra 1.2s var(--ease-suave) backwards, flutuar 15s ease-in-out 1.2s infinite alternate;}
+.split-main > *{animation:entrar .6s var(--ease-suave) .12s backwards;}
+
+/* Tela de carregamento */
+.loading-screen.abertura{flex-direction:column;gap:18px;color:#fff;}
+.abertura-logo{position:relative;width:110px;height:110px;}
+.abertura-logo img{position:relative;z-index:1;width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 10px 30px rgba(0,0,0,.2);animation:respira 1.6s ease-in-out infinite alternate;}
+.abertura-logo .hero-anel{animation-delay:0s;animation-duration:1.8s;}
+.abertura-texto{font-family:'Fraunces',serif;font-size:22px;letter-spacing:1px;animation:entrar .7s var(--ease-suave) backwards;}
+@keyframes respira{from{transform:scale(.97);}to{transform:scale(1.03);}}
+
+/* ---------- Menos movimento, quando o sistema pedir ---------- */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{animation:none!important;transition-duration:.01ms!important;}
+  body::after{animation:none;}
+}

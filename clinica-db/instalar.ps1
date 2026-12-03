@@ -242,6 +242,141 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 019 já aplicada.'
   }
+
+  $temQueixa = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.tables WHERE table_name = 'queixas_pacientes'"
+  if ($temQueixa -ne '1') {
+    Write-Host 'Aplicando atualização 020_queixa_principal.sql (tela Sobre a sua queixa)...'
+    Executar 'atualização 020' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '020_queixa_principal.sql') }
+  }
+  else {
+    Write-Host 'Atualização 020 já aplicada.'
+  }
+
+  $tem021 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'agendamentos' AND column_name = 'cancelado_fora_do_prazo'"
+  if ($tem021 -ne '1') {
+    Write-Host 'Aplicando atualização 021_cancelar_remarcar_24h_e_perfil.sql (cancelamento 24h, remarcação, foto de perfil)...'
+    Executar 'atualização 021' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '021_cancelar_remarcar_24h_e_perfil.sql') }
+  }
+  else {
+    Write-Host 'Atualização 021 já aplicada.'
+  }
+
+  $tem022 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.tables WHERE table_name = 'documentos'"
+  if ($tem022 -ne '1') {
+    Write-Host 'Aplicando atualização 022_documentos.sql (evoluções, contratos e termos do paciente)...'
+    Executar 'atualização 022' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '022_documentos.sql') }
+  }
+  else {
+    Write-Host 'Atualização 022 já aplicada.'
+  }
+
+  $tem023 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_excluir_paciente'"
+  if ($tem023 -ne '1') {
+    Write-Host 'Aplicando atualização 023_matricular_e_excluir_paciente.sql (matricular pela clínica e excluir paciente)...'
+    Executar 'atualização 023' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '023_matricular_e_excluir_paciente.sql') }
+  }
+  else {
+    Write-Host 'Atualização 023 já aplicada.'
+  }
+
+  $tem024 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_fixar_pilates' AND prosrc LIKE '%4 horários fixos%'"
+  if ($tem024 -ne '1') {
+    Write-Host 'Aplicando atualização 024_pilates_ate_4_aulas.sql (até 4 aulas de pilates por semana)...'
+    Executar 'atualização 024' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '024_pilates_ate_4_aulas.sql') }
+  }
+  else {
+    Write-Host 'Atualização 024 já aplicada.'
+  }
+
+  $tem025 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_abrir_aulas_pilates_horario'"
+  if ($tem025 -ne '1') {
+    Write-Host 'Aplicando atualização 025_abrir_aulas_de_um_horario.sql (abrir as aulas de um horário novo da grade)...'
+    Executar 'atualização 025' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '025_abrir_aulas_de_um_horario.sql') }
+  }
+  else {
+    Write-Host 'Atualização 025 já aplicada.'
+  }
+
+  $tem026 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.tables WHERE table_name = 'cancelamentos_dia'"
+  if ($tem026 -ne '1') {
+    Write-Host 'Aplicando atualização 026_desfazer_cancelamento_do_dia.sql (desfazer o Cancelar o dia)...'
+    Executar 'atualização 026' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '026_desfazer_cancelamento_do_dia.sql') }
+  }
+  else {
+    Write-Host 'Atualização 026 já aplicada.'
+  }
+
+  $tem027 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_desfazer_cancelamento_dia' AND prosrc NOT LIKE '%hoje em diante%'"
+  if ($tem027 -ne '1') {
+    Write-Host 'Aplicando atualização 027_desfazer_cancelamento_qualquer_dia.sql (desfazer cancelamento de qualquer dia)...'
+    Executar 'atualização 027' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '027_desfazer_cancelamento_qualquer_dia.sql') }
+  }
+  else {
+    Write-Host 'Atualização 027 já aplicada.'
+  }
+
+  $tem028 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'agendamentos' AND column_name = 'pagamento_escolhido'"
+  if ($tem028 -ne '1') {
+    Write-Host 'Aplicando atualização 028_forma_pagamento_escolhida.sql (forma de pagamento escolhida pelo paciente)...'
+    Executar 'atualização 028' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '028_forma_pagamento_escolhida.sql') }
+  }
+  else {
+    Write-Host 'Atualização 028 já aplicada.'
+  }
+
+  $tem029 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'pilates_grade' AND column_name = 'aceita_remarcacao'"
+  if ($tem029 -ne '1') {
+    Write-Host 'Aplicando atualização 029_turmas_que_aceitam_remarcacao.sql (turmas que aceitam remarcação)...'
+    Executar 'atualização 029' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '029_turmas_que_aceitam_remarcacao.sql') }
+  }
+  else {
+    Write-Host 'Atualização 029 já aplicada.'
+  }
+
+  $tem030 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'agendamentos' AND column_name = 'pagamento_confirmado_em'"
+  if ($tem030 -ne '1') {
+    Write-Host 'Aplicando atualização 030_pagamento_confirmado.sql (pagamento confirmado do primeiro atendimento)...'
+    Executar 'atualização 030' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '030_pagamento_confirmado.sql') }
+  }
+  else {
+    Write-Host 'Atualização 030 já aplicada.'
+  }
+
+  $tem031 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_desfazer_pagamento'"
+  if ($tem031 -ne '1') {
+    Write-Host 'Aplicando atualização 031_desfazer_pagamento_confirmado.sql (voltar pagamento para não pago)...'
+    Executar 'atualização 031' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '031_desfazer_pagamento_confirmado.sql') }
+  }
+  else {
+    Write-Host 'Atualização 031 já aplicada.'
+  }
+
+  $tem032 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_cancelar_sem_pagamento'"
+  if ($tem032 -ne '1') {
+    Write-Host 'Aplicando atualização 032_pix_aguarda_confirmacao_e_cancelar_sem_pagamento.sql (Pix aguarda confirmação; cancelar sem pagamento)...'
+    Executar 'atualização 032' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '032_pix_aguarda_confirmacao_e_cancelar_sem_pagamento.sql') }
+  }
+  else {
+    Write-Host 'Atualização 032 já aplicada.'
+  }
+
+  $tem033 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'pacientes' AND column_name = 'pilates_flexivel'"
+  if ($tem033 -ne '1') {
+    Write-Host 'Aplicando atualização 033_regras_de_remarcacao_da_clinica.sql (novas regras de remarcação)...'
+    Executar 'atualização 033' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '033_regras_de_remarcacao_da_clinica.sql') }
+  }
+  else {
+    Write-Host 'Atualização 033 já aplicada.'
+  }
+
+  $tem034 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_agendar_extra_pela_clinica'"
+  if ($tem034 -ne '1') {
+    Write-Host 'Aplicando atualização 034_horario_extra_pela_clinica.sql (a clínica marca em qualquer dia e horário)...'
+    Executar 'atualização 034' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '034_horario_extra_pela_clinica.sql') }
+  }
+  else {
+    Write-Host 'Atualização 034 já aplicada.'
+  }
 }
 
 # 3. Cria o banco
@@ -254,8 +389,7 @@ if ($existe -eq '1') {
   else {
     Write-Host "O banco 'clinica' já existe. Para recriá-lo do zero, rode: powershell -ExecutionPolicy Bypass -File instalar.ps1 -Recriar" -ForegroundColor Yellow
     Aplicar-Atualizacoes
-    Write-Host 'Rodando os testes no banco existente...'
-    Executar 'testes' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '002_testes.sql') }
+    Write-Host 'Banco existente: os testes automáticos não rodam aqui (eles esperam um banco sem dados). Para testar, use -Recriar.'
     Write-Host 'Pronto.' -ForegroundColor Green
     exit 0
   }
