@@ -36,8 +36,9 @@ export function useAcoesAtendimento(recarregar) {
     <div className="ag-acoes atend-acoes">
       {a.aguardando_pagamento && <Button size="sm" onClick={() => pagar(a)}>Registrar pagamento</Button>}
       {!cancelado(a) && <>
-        {a.status !== "REALIZADO" && <Button size="sm" variant="outline" onClick={() => presenca(a, true)}>Compareceu</Button>}
-        {a.status !== "FALTA" && <Button size="sm" variant="danger-outline" onClick={() => presenca(a, false)}>Faltou</Button>}
+        {/* Ações discretas (não parecem chips de status): a cor só aparece ao passar o mouse */}
+        {a.status !== "REALIZADO" && <button type="button" className="acao-presenca" title="Marcar que o paciente compareceu" onClick={() => presenca(a, true)}><span aria-hidden="true">✓</span>Compareceu</button>}
+        {a.status !== "FALTA" && <button type="button" className="acao-presenca falta" title="Marcar que o paciente faltou" onClick={() => presenca(a, false)}><span aria-hidden="true">✕</span>Faltou</button>}
         <Button size="sm" variant="text" onClick={() => setEvolucao(a)}>{a.registro_id ? "Editar evolução" : "Registrar evolução"}</Button>
       </>}
     </div>
