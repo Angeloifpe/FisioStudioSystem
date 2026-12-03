@@ -26,7 +26,7 @@ export function AdminAgendaPage({ query }) {
   const { toast } = useApp();
   const fechar = (r, ok) => { setModal(null); if (ok) dados.recarregar(); };
   const mudar = (d) => ir(`#/admin/agenda?semana=${chaveDia(segundaDaSemana(d))}`);
-  const filtro = query.mod || "";
+  const filtro = query.mod === "AVALIACAO" ? "" : query.mod || "";
 
   async function bloquear(h) {
     try { await PATCH(`/horarios/${h.id}`, { bloqueado: !h.bloqueado }); toast(h.bloqueado ? "Horário desbloqueado." : "Horário bloqueado: ninguém agenda nele."); dados.recarregar(); }
@@ -48,7 +48,7 @@ export function AdminAgendaPage({ query }) {
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "space-between", marginBottom: 16 }}>
         <SeletorDia dia={semanaK} onMudar={mudar} passo={7} />
         <select className="select-inline" value={filtro} onChange={(e) => ir(`#/admin/agenda?semana=${semanaK}${e.target.value ? `&mod=${e.target.value}` : ""}`)}>
-          <option value="">Todas as modalidades</option><option value="AVALIACAO">Avaliação</option><option value="FISIOTERAPIA">Fisioterapia</option><option value="PILATES">Pilates</option>
+          <option value="">Todas as modalidades</option><option value="FISIOTERAPIA">Fisioterapia</option><option value="PILATES">Pilates</option>
         </select>
       </div>
       <ErroBox erro={dados.erro} onTentar={dados.recarregar} />
@@ -64,7 +64,8 @@ export function AdminAgendaPage({ query }) {
                 const k = chaveDia(d);
                 const fer = dados.dados.feriados.find((f) => f.data === k);
                 const cancelamentoDia = dados.dados.cancelamentos.find((c) => c.data === k);
-                const hs = dados.dados.horarios.filter((h) => chaveDia(h.inicio) === k && (!filtro || h.modalidade === filtro)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
+                // Só a agenda fixa (pilates e fisioterapia): avaliação e aula experimental são encaixes temporários
+                const hs = dados.dados.horarios.filter((h) => chaveDia(h.inicio) === k && h.modalidade !== "AVALIACAO" && (!filtro || h.modalidade === filtro)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
                 return (
                   <tbody key={k} className={ehHoje(d) ? "dia-hoje" : ""}>
                     <tr className="dia-linha">
