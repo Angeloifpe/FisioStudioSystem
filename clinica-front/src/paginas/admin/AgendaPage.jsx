@@ -5,7 +5,7 @@ import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { ModalAcao } from "../../componentes/Modal";
 import { AdminShell } from "./AdminShell";
-import { AbrirHorariosModal, FeriadosModal, FuncionamentoModal, NovoHorarioModal, VagasModal } from "./modais/agenda";
+import { FeriadosModal, FuncionamentoModal, VagasModal } from "./modais/agenda";
 import { CancelarDiaModal } from "./modais/atendimento";
 import { GET, PATCH, POST, qs } from "../../servicos/api";
 import { DOW_LONGO, addDias, chaveDia, deChave, ehHoje, fmtDataBR, fmtHora, isoLocal, segundaDaSemana, semanaPadrao } from "../../utils/datas";
@@ -37,12 +37,10 @@ export function AdminAgendaPage({ query }) {
   return (
     <AdminShell ativa="agenda">
       <div className="page-title">
-        <div><h1>Agenda</h1><p className="page-desc">Horários e vagas da semana. Abra horários, ajuste funcionamento e feriados, cancele um dia.</p><p>Semana de {fmtDataBR(semanaK)} a {fmtDataBR(chaveDia(addDias(seg, 4)))}</p></div>
+        <div><h1>Agenda</h1><p className="page-desc">Horários e vagas da semana. Ajuste funcionamento e feriados, bloqueie vagas ou cancele um dia.</p><p>Semana de {fmtDataBR(semanaK)} a {fmtDataBR(chaveDia(addDias(seg, 4)))}</p></div>
         <div className="actions">
           <Button variant="outline" size="sm" onClick={() => setModal("funcionamento")}>Funcionamento</Button>
           <Button variant="outline" size="sm" onClick={() => setModal("feriados")}>Feriados</Button>
-          <Button variant="outline" size="sm" onClick={() => setModal("abrir")}>Abrir horários</Button>
-          <Button size="sm" onClick={() => setModal("novo")}>Novo horário</Button>
         </div>
       </div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "space-between", marginBottom: 16 }}>
@@ -117,8 +115,6 @@ export function AdminAgendaPage({ query }) {
           </div>
         </div>
       )}
-      {modal === "novo" && <NovoHorarioModal open onClose={fechar} diaInicial={semanaK} />}
-      {modal === "abrir" && <AbrirHorariosModal onClose={fechar} />}
       {modal === "feriados" && <FeriadosModal onClose={(r, ok) => { setModal(null); dados.recarregar(); }} />}
       {modal === "funcionamento" && <FuncionamentoModal onClose={() => setModal(null)} />}
       {modal?.cancelarDia && <CancelarDiaModal dia={modal.cancelarDia} onClose={fechar} />}
