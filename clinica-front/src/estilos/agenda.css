@@ -76,3 +76,13 @@
 .data-fixa{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:var(--lilas-claro);font-size:14px;}
 .data-fixa span{color:var(--texto-secundario);font-weight:500;}
 .data-fixa strong{color:var(--ameixa-escura);font-size:15px;}
+
+/* Funcionamento: editar as faixas de um dia */
+.func-editar{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+.func-faixa{display:flex;align-items:center;gap:6px;}
+.func-faixa input{border:1.5px solid var(--lilas-input);border-radius:10px;padding:5px 6px;font-size:14px;color:var(--ameixa-escura);background:#fff;}
+.func-remover{border:none;background:transparent;color:#c24b4b;width:26px;height:26px;border-radius:50%;font-size:17px;line-height:1;cursor:pointer;}
+.func-remover:hover{background:#fbeaea;}
+.func-acoes{display:flex;gap:6px;align-items:center;}
+.func-editar-btn{font-size:13px!important;padding:2px 0!important;margin-top:2px;}
+.tabela-funcionamento td:nth-child(2) .func-faixa{white-space:nowrap;}
