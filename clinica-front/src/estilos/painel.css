@@ -231,3 +231,10 @@
 /* Painel: a tabela fica direto no fundo da página, sem card branco */
 .tabela-painel{background:#fff;box-shadow:0 8px 24px -16px rgba(75,42,69,.18);}
 .painel-card .painel-vazio{border:1px solid var(--borda);border-radius:14px;background:rgba(255,255,255,.6);}
+
+/* Painel: "Atendimentos de hoje" com a coluna Ações (as mesmas de Atendimentos) */
+@media (min-width:641px){
+  .tabela-painel .hora-linha{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.85fr) minmax(330px,1.7fr);}
+}
+.tabela-painel .hora-linha > .atend-acoes{flex-wrap:wrap;gap:6px 8px;}
+.tabela-painel .atend-acoes .btn-sm:not(.btn-text){padding:6px 14px;}

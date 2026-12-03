@@ -1,23 +1,21 @@
 import { useState } from "react";
 import { SeletorDia } from "../../componentes/agendamento";
 import { Button, Carregando, Chip, ErroBox, ModChip, Vazio, PagamentoChip } from "../../componentes/basicos";
-import { ir, useApp } from "../../componentes/contexto";
+import { ir } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell } from "./AdminShell";
 
 import { AgendarPeloAdminModal } from "./modais/agendamento";
-import { RegistroModal } from "./modais/atendimento";
-import { GET, POST, qs } from "../../servicos/api";
+import { ChipEvolucao, useAcoesAtendimento } from "./AcoesAtendimento";
+import { GET, qs } from "../../servicos/api";
 import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { chaveDia, deChave, ehHoje, fmtDiaLongo, fmtHora } from "../../utils/datas";
-import { primeiroNome } from "../../utils/formatos";
 
 export function AdminAtendimentosPage({ query }) {
   const dia = query.data || chaveDia(new Date());
   const lista = useCarregar(() => GET(`/agendamentos${qs({ data: dia })}`), [dia]);
   const [modal, setModal] = useState(null); // {tipo, a}
   const [ocultarCancelados, setOcultarCancelados] = useState(true);
-  const { toast } = useApp();
   const mudarDia = (d) => ir(`#/admin/atendimentos?data=${chaveDia(d)}`);
   const fechar = (r, ok) => { setModal(null); if (ok) lista.recarregar(); };
   const itens = (lista.dados || []).filter((a) => !ocultarCancelados || a.status !== "CANCELADO");
@@ -31,14 +29,7 @@ export function AdminAtendimentosPage({ query }) {
     g.itens.push(a);
   }
 
-  async function pagar(a) {
-    try { await POST(`/agendamentos/${a.id}/confirmar-pagamento`); toast(`Pagamento de ${primeiroNome(a.nome_completo)} registrado: horário agendado.`); lista.recarregar(); }
-    catch (x) { toast(x.message, true); }
-  }
-  async function presenca(a, compareceu) {
-    try { await POST(`/agendamentos/${a.id}/presenca`, { compareceu }); toast(compareceu ? `${primeiroNome(a.nome_completo)} compareceu: consulta realizada registrada.` : `Falta de ${primeiroNome(a.nome_completo)} registrada.`); lista.recarregar(); }
-    catch (x) { toast(x.message, true); }
-  }
+  const { acoes, modal: modalEvolucao } = useAcoesAtendimento(lista.recarregar);
 
   // Cor alternada linha a linha, contínua entre os horários
   const ordem = new Map(grupos.flatMap((g) => g.itens).map((a, i) => [a.id, i]));
@@ -66,7 +57,7 @@ export function AdminAtendimentosPage({ query }) {
               <div key={g.hora} className="hora-grupo atend-grupo">
                 <div className="hora-rotulo">{g.hora}<span className="muted">até {g.ate}</span></div>
                 <div className="hora-pacientes">
-                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} alternada={ordem.get(a.id) % 2 === 1} setModal={setModal} presenca={presenca} pagar={pagar} />)}
+                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} alternada={ordem.get(a.id) % 2 === 1} acoes={acoes} />)}
                 </div>
               </div>
             ))}
@@ -74,22 +65,16 @@ export function AdminAtendimentosPage({ query }) {
         )}
       </div>
 
-      {modal?.tipo === "registro" && (
-        <RegistroModal pacienteId={modal.a.paciente_id} agendamento={modal.a} onClose={fechar}
-          registro={modal.a.registro_id ? { id: modal.a.registro_id, data_atendimento: modal.a.registro_data, observacoes: modal.a.registro_observacoes } : undefined} />
-      )}
+      {modalEvolucao}
       {modal?.tipo === "agendar" && <AgendarPeloAdminModal diaInicial={dia} onClose={fechar} />}
     </AdminShell>
   );
 }
 
-/**
- * Uma linha da tabela. Situação: só "Compareceu" ou "Faltou" (o que a clínica
- * marcou) ou "—". Ações: Compareceu, Faltou e Registrar evolução.
- */
-function LinhaAtendimento({ a, alternada, setModal, presenca, pagar }) {
+/** Uma linha da tabela. Situação: Compareceu ou Faltou (o que a clínica marcou) e a evolução. */
+function LinhaAtendimento({ a, alternada, acoes }) {
   const cancelado = a.status === "CANCELADO" || a.status === "CANCELAMENTO_SOLICITADO";
-  const situacao = a.status === "REALIZADO" ? <Chip color="verde">Compareceu</Chip> : a.status === "FALTA" ? <Chip color="vermelho">Faltou</Chip> : <span className="muted">—</span>;
+  const presenca = a.status === "REALIZADO" ? <Chip color="verde">Compareceu</Chip> : a.status === "FALTA" ? <Chip color="vermelho">Faltou</Chip> : null;
   return (
     <div className={`atend-linha ${cancelado ? "cancelada" : ""} ${alternada ? "alternada" : ""}`}>
       <div className="atend-paciente">
@@ -101,17 +86,8 @@ function LinhaAtendimento({ a, alternada, setModal, presenca, pagar }) {
         {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
         {a.fixo_id && <Chip color="roxo">Fixo</Chip>}
       </div>
-      <div className="hora-status">{situacao}</div>
-      <div className="ag-acoes atend-acoes">
-        {a.aguardando_pagamento && <Button size="sm" onClick={() => pagar(a)}>Registrar pagamento</Button>}
-        {!cancelado && <>
-          <Button size="sm" variant={a.status === "REALIZADO" ? "primary" : "outline"} aria-pressed={a.status === "REALIZADO"}
-            onClick={() => a.status !== "REALIZADO" && presenca(a, true)}>Compareceu</Button>
-          <Button size="sm" variant={a.status === "FALTA" ? "danger" : "danger-outline"} aria-pressed={a.status === "FALTA"}
-            onClick={() => a.status !== "FALTA" && presenca(a, false)}>Faltou</Button>
-          <Button size="sm" variant="text" onClick={() => setModal({ tipo: "registro", a })}>Registrar evolução</Button>
-        </>}
-      </div>
+      <div className="hora-status">{presenca}<ChipEvolucao a={a} />{!presenca && !a.registro_id && <span className="muted">—</span>}</div>
+      {acoes(a)}
     </div>
   );
 }
