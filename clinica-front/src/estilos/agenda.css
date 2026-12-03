@@ -71,3 +71,8 @@
 .seg-quando button{flex:1;border:0;background:#fff;padding:11px 10px;font-size:14px;font-weight:600;color:var(--ameixa-escura);}
 .seg-quando button + button{border-left:1.5px solid var(--lilas-input);}
 .seg-quando button.ativo{background:var(--primaria);color:#fff;}
+
+/* Evolução de uma consulta: a data é a da consulta (fixa) */
+.data-fixa{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:var(--lilas-claro);font-size:14px;}
+.data-fixa span{color:var(--texto-secundario);font-weight:500;}
+.data-fixa strong{color:var(--ameixa-escura);font-size:15px;}
