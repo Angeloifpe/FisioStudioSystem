@@ -55,7 +55,7 @@ export function AbrirHorariosModal({ onClose }) {
   const [aval, setAval] = useState(AVALIACOES_PADRAO);
   const avaliacoes = DIAS_ABRIR.filter(([d]) => aval[d][0]).map(([d]) => ({ dia_semana: d, inicio: aval[d][0], minutos: aval[d][1] }));
   return (
-    <ModalAcao open onClose={onClose} title="Abrir horários" subtitle="Abre as aulas e avaliações do período (até 120 dias). Pula feriados, o que já existe e o que não cabe no funcionamento."
+    <ModalAcao open onClose={onClose} title="Abrir horários"
       textoBotao="Abrir horários" acao={() => POST("/horarios/abrir-periodo", { de, ate, pilates, avaliacoes })}
       sucesso={(r) => `${r.aulas_abertas} aula(s) de pilates e ${r.avaliacoes_abertas} avaliação(ões) aberta(s).`}>
       <div className="field-row">
