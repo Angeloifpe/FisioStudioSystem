@@ -30,7 +30,7 @@ export function AdminPacientesPage({ query }) {
   const [criado, setCriado] = useState(null);
   return (
     <AdminShell ativa="pacientes">
-      <div className="page-title"><div><h1>Pacientes</h1><p>{total != null ? `${total} paciente${total === 1 ? "" : "s"}` : " "}</p></div><div className="actions"><Button size="sm" onClick={() => setNovo(true)}>Novo paciente</Button></div></div>
+      <div className="page-title"><div><h1>Pacientes</h1><p className="page-desc">Busque, filtre e cadastre pacientes. Na ficha, matricule e veja o histórico.</p><p>{total != null ? `${total} paciente${total === 1 ? "" : "s"}` : " "}</p></div><div className="actions"><Button size="sm" onClick={() => setNovo(true)}>Novo paciente</Button></div></div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div className="input-wrap" style={{ flex: 1, minWidth: 240, maxWidth: 420 }}><Icon.Search /><input style={{ border: "none", outline: "none", flex: 1, marginLeft: 8, fontSize: 14 }} placeholder="Buscar por nome ou CPF..." value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
         <select className="select-inline" value={situacao} onChange={(e) => setSituacao(e.target.value)}>

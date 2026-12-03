@@ -47,7 +47,7 @@ export function AdminPainelPage() {
   return (
     <AdminShell ativa="painel">
       <div className="page-title">
-        <div><h1>Painel</h1><p>{fmtDiaLongo(new Date())} · {atendAtivos.length} atendimento{atendAtivos.length === 1 ? "" : "s"} hoje</p></div>
+        <div><h1>Painel</h1><p className="page-desc">Resumo do dia e das pendências da clínica. Toque num card para ver a lista.</p><p>{fmtDiaLongo(new Date())} · {atendAtivos.length} atendimento{atendAtivos.length === 1 ? "" : "s"} hoje</p></div>
         <div className="actions">
           <Button variant="outline" size="sm" onClick={() => ir("#/admin/agenda")}>Ver agenda</Button>
           <Button size="sm" onClick={() => setNovoHorario(true)}>Novo horário</Button>

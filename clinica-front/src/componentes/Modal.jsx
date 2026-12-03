@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 import { Button, ErroBox } from "./basicos";
@@ -6,16 +6,22 @@ import { useApp } from "./contexto";
 
 // ---------- Modal ----------
 export function Modal({ open, onClose, title, subtitle, wide, children }) {
+  const ref = useRef(null);
   useEffect(() => {
     if (!open) return;
-    const esc = (e) => e.key === "Escape" && onClose && onClose();
+    // Com uma janela aberta sobre outra, o Esc fecha só a da frente (a última aberta)
+    const esc = (e) => {
+      if (e.key !== "Escape" || !onClose) return;
+      const abertas = document.querySelectorAll(".modal-overlay");
+      if (abertas[abertas.length - 1] === ref.current) onClose();
+    };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
   if (!open) return null;
   // Fora da linha ou do card que abriu a janela, para o efeito do mouse não chegar nela
   return createPortal(
-    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
+    <div className="modal-overlay" ref={ref} onMouseDown={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
       <div className={`modal-box ${wide ? "wide" : ""}`} role="dialog" aria-modal="true">
         {onClose && <button className="modal-close" onClick={onClose} aria-label="Fechar"><Icon.Close /></button>}
         {title && <h3 className="modal-title">{title}</h3>}

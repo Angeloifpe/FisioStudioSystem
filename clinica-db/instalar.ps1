@@ -368,6 +368,15 @@ function Aplicar-Atualizacoes {
   else {
     Write-Host 'Atualização 033 já aplicada.'
   }
+
+  $tem034 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_agendar_extra_pela_clinica'"
+  if ($tem034 -ne '1') {
+    Write-Host 'Aplicando atualização 034_horario_extra_pela_clinica.sql (a clínica marca em qualquer dia e horário)...'
+    Executar 'atualização 034' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '034_horario_extra_pela_clinica.sql') }
+  }
+  else {
+    Write-Host 'Atualização 034 já aplicada.'
+  }
 }
 
 # 3. Cria o banco

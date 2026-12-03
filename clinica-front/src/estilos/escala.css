@@ -48,3 +48,14 @@ body{overflow-wrap:break-word;}
 
 /* O modal de funcionamento e grade precisa de mais largura para os horários */
 .modal-box.wide:has(.tabela-funcionamento){max-width:920px;}
+
+/* Descrição curta da tela, abaixo do título de cada aba */
+.page-title p.page-desc{font-size:14.5px;line-height:1.4;margin-top:4px;color:var(--texto-secundario);}
+/* Com descrição e mais uma linha (data, total), as listas que ocupam a tela ficam um pouco mais baixas */
+@media (min-width:901px){
+  .page-content:has(> .page-title p.page-desc + p){--tela-h:calc(100vh / var(--zf) - 22px);}
+  @supports (height:100dvh){ .page-content:has(> .page-title p.page-desc + p){--tela-h:calc(100dvh / var(--zf) - 22px);} }
+}
+.page-title p.page-desc + p{font-size:14px;margin-top:2px;}
+@media (max-width:640px){ .page-title p.page-desc{font-size:13.5px;} }
+.page-title p.page-desc:last-child{margin-top:2px;}

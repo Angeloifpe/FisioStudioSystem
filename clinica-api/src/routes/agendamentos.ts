@@ -467,6 +467,36 @@ agendamentosRoutes.post('/pela-clinica', somente('ADMIN'), async (req, res) => {
   res.status(201).json(agendamento);
 });
 
+/**
+ * Cliente marca fora da agenda (exceção): qualquer dia e hora, inclusive dia fechado,
+ * feriado ou fora da grade. Cria um horário só para este atendimento.
+ */
+agendamentosRoutes.post('/extra-pela-clinica', somente('ADMIN'), async (req, res) => {
+  const dados = z.object({
+    paciente_id: z.string().uuid(),
+    modalidade: z.enum(['AVALIACAO', 'FISIOTERAPIA', 'PILATES']),
+    inicio: dataHora,
+    duracao_min: z.number().int().min(15, 'Mínimo de 15 minutos').max(180, 'Máximo de 180 minutos'),
+    experimental: z.boolean().default(false),
+    avaliacao_para: z.enum(['PILATES', 'FISIOTERAPIA']).optional(),
+  }).parse(req.body);
+  if (dados.modalidade === 'AVALIACAO' && !dados.avaliacao_para) {
+    throw new ErroHttp(400, 'Escolha para qual modalidade é a avaliação');
+  }
+
+  const agendamento = await transacao(async (c) => {
+    await c.query("SELECT set_config('fisio.pela_clinica', 'on', true)");
+    const r = await c.query('SELECT fn_agendar_extra_pela_clinica($1, $2, $3, $4, $5, $6) AS id', [
+      dados.paciente_id, dados.modalidade, dados.inicio, dados.duracao_min,
+      dados.modalidade === 'PILATES' && dados.experimental, dados.avaliacao_para ?? null,
+    ]);
+    const id = r.rows[0].id as string;
+    await notificar(c, 'AGENDADO_PELA_CLINICA', id);
+    return buscarAgendamento(c, id);
+  });
+  res.status(201).json(agendamento);
+});
+
 /** Cliente aprova ou recusa o pedido de cancelamento; no pilates pode liberar reposição. */
 agendamentosRoutes.post('/:id/decidir-cancelamento', somente('ADMIN'), async (req, res) => {
   const { aprovar, liberar_reposicao } = z.object({

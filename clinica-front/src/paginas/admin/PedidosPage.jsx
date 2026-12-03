@@ -59,7 +59,7 @@ export function AdminPedidosPage() {
   const cancelamentos = lista.filter((c) => !(c.remarcado && c.novo_inicio));
   return (
     <AdminShell ativa="pedidos">
-      <div className="page-title"><div><h1>Pedidos</h1><p>Cancelamentos e remarcações dos últimos 30 dias. Com justificativa, você pode liberar a remarcação.</p></div></div>
+      <div className="page-title"><div><h1>Pedidos</h1><p className="page-desc">Cancelamentos e remarcações dos pacientes (30 dias). Com justificativa, libere a remarcação.</p></div></div>
       <div className="tabs-sub">
         {[["todos", "Todos"], ["fora", "Contam como dadas"], ["no", "Dentro do prazo"]].map(([k, t]) => (
           <button key={k} className={filtro === k ? "ativo" : ""} onClick={() => setFiltro(k)}>{t}</button>

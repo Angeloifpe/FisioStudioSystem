@@ -60,3 +60,14 @@
 .grade-remarcacao{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;}
 .grade-remarcacao input{margin:0;accent-color:var(--primaria);cursor:pointer;}
 .grade-remarcacao.chip-cinza{text-decoration:line-through;opacity:.8;}
+
+/* Agendar pelo paciente: escolher o paciente ou cadastrar um novo */
+.paciente-com-novo{display:flex;gap:8px;align-items:center;}
+.paciente-com-novo select{flex:1 1 auto;min-width:0;}
+.paciente-com-novo .btn{flex-shrink:0;white-space:nowrap;align-self:stretch;}
+
+/* Agendar pelo paciente: horários da agenda ou outro dia e hora (exceção) */
+.seg-quando{display:flex;border:1.5px solid var(--lilas-input);border-radius:14px;overflow:hidden;}
+.seg-quando button{flex:1;border:0;background:#fff;padding:11px 10px;font-size:14px;font-weight:600;color:var(--ameixa-escura);}
+.seg-quando button + button{border-left:1.5px solid var(--lilas-input);}
+.seg-quando button.ativo{background:var(--primaria);color:#fff;}

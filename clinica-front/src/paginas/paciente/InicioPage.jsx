@@ -121,7 +121,7 @@ export function PacienteInicioPage({ query }) {
         <div>
           <h1>Olá, {primeiroNome(me?.nome_completo)}</h1>
           <div className="so-mobile" style={{ marginTop: 8 }}>{chipPaciente(me)}</div>
-          <p>{query.bemvindo ? "Sua conta foi criada. Vamos começar pela avaliação inicial." : "Acompanhe seus atendimentos e avisos da clínica."}</p>
+          <p className="page-desc">{query.bemvindo ? "Sua conta foi criada. Vamos começar pela avaliação inicial." : "Acompanhe seus atendimentos, remarque, cancele e marque novas sessões."}</p>
         </div>
       </div>
       <ErroBox erro={meus.erro} onTentar={meus.recarregar} />

@@ -37,7 +37,7 @@ export function AdminAgendaPage({ query }) {
   return (
     <AdminShell ativa="agenda">
       <div className="page-title">
-        <div><h1>Agenda</h1><p>Semana de {fmtDataBR(semanaK)} a {fmtDataBR(chaveDia(addDias(seg, 4)))}</p></div>
+        <div><h1>Agenda</h1><p className="page-desc">Horários e vagas da semana. Abra horários, ajuste funcionamento e feriados, cancele um dia.</p><p>Semana de {fmtDataBR(semanaK)} a {fmtDataBR(chaveDia(addDias(seg, 4)))}</p></div>
         <div className="actions">
           <Button variant="outline" size="sm" onClick={() => setModal("funcionamento")}>Funcionamento</Button>
           <Button variant="outline" size="sm" onClick={() => setModal("feriados")}>Feriados</Button>

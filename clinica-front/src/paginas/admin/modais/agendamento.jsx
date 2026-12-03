@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { ModalAcao } from "../../../componentes/Modal";
-import { Carregando, Chip, ErroBox, Field, SituacaoChip } from "../../../componentes/basicos";
+import { Button, Carregando, Chip, ErroBox, Field, InfoBadge, SituacaoChip } from "../../../componentes/basicos";
+import { NovoPacienteModal, SenhaGeradaModal } from "./paciente";
 import { useCarregar } from "../../../hooks/useCarregar";
 import { useOpcoesFisio } from "../../paciente/FisioterapiaPage";
 import { GET, POST, qs } from "../../../servicos/api";
@@ -112,22 +113,45 @@ export function AgendarPeloAdminModal({ diaInicial, pacienteInicial, onClose }) 
   const [para, setPara] = useState("PILATES");
   const [experimental, setExperimental] = useState(false);
   const [escolha, setEscolha] = useState(null);
+  // Cadastro rápido: o paciente novo já fica escolhido e a senha temporária aparece para repassar
+  const [novoAberto, setNovoAberto] = useState(false);
+  const [criado, setCriado] = useState(null);
+  // Exceção: a clínica marca em qualquer dia e hora (sexta, fim de semana, feriado, fora da grade)
+  const [extra, setExtra] = useState(false);
+  const [extraDia, setExtraDia] = useState(diaInicial && deChave(diaInicial) >= hoje() ? diaInicial : chaveDia(new Date()));
+  const [extraHora, setExtraHora] = useState("");
+  const [extraMin, setExtraMin] = useState(60);
+  useEffect(() => { setExtraMin(modalidade === "FISIOTERAPIA" ? (p?.duracao_fisioterapia_min || 30) : 60); }, [modalidade]);
+  const extraInicio = (() => {
+    if (!extraDia || !/^\d{2}:\d{2}$/.test(extraHora)) return null;
+    const d = deChave(extraDia); const [h, m] = extraHora.split(":").map(Number); d.setHours(h, m, 0, 0);
+    return d;
+  })();
+  const extraNoPassado = extraInicio && extraInicio <= new Date();
   const p = (pacientes.dados || []).find((x) => x.id === pacienteId) || pacienteInicial;
   function acao() {
+    if (extra) {
+      return POST("/agendamentos/extra-pela-clinica", { paciente_id: pacienteId, modalidade, inicio: isoLocal(extraInicio), duracao_min: extraMin,
+        experimental: modalidade === "PILATES" && experimental, avaliacao_para: modalidade === "AVALIACAO" ? para : undefined });
+    }
     if (modalidade === "FISIOTERAPIA" && escolha.inicio) return POST("/agendamentos/fisioterapia/pela-clinica", { paciente_id: pacienteId, inicio: escolha.inicio });
     return POST("/agendamentos/pela-clinica", { paciente_id: pacienteId, horario_id: escolha.horario_id, experimental: modalidade === "PILATES" && experimental, avaliacao_para: modalidade === "AVALIACAO" ? para : undefined });
   }
   return (
-    <ModalAcao open onClose={onClose} title="Agendar pelo paciente" subtitle="As regras de vagas e liberação valem igual; o paciente é avisado." wide
-      textoBotao="Agendar" desabilitar={!pacienteId || !modalidade || !escolha} acao={acao}
-      sucesso={() => `Agendado para ${escolha.rotulo}.`}>
+    <>
+    <ModalAcao open onClose={onClose} title="Agendar pelo paciente" subtitle="Escolha um horário da agenda ou marque em outro dia e hora. O paciente é avisado." wide
+      textoBotao="Agendar" desabilitar={!pacienteId || !modalidade || (extra ? !extraInicio || extraNoPassado : !escolha)} acao={acao}
+      sucesso={() => `Agendado para ${extra ? fmtQuando(extraInicio) : escolha.rotulo}.`}>
       <div className="field-row">
         <Field label="Paciente" required>
           {pacienteInicial ? <input value={pacienteInicial.nome_completo} disabled /> : (
-            <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
-              <option value="">Escolha…</option>
-              {(pacientes.dados || []).filter((x) => !["ALTA", "INTERROMPIDO"].includes(x.situacao)).map((x) => <option key={x.id} value={x.id}>{x.nome_completo}</option>)}
-            </select>
+            <div className="paciente-com-novo">
+              <select value={pacienteId} onChange={(e) => { setPacienteId(e.target.value); setEscolha(null); }}>
+                <option value="">Escolha…</option>
+                {(pacientes.dados || []).map((x) => <option key={x.id} value={x.id}>{x.nome_completo}</option>)}
+              </select>
+              <Button type="button" variant="outline" size="sm" onClick={() => setNovoAberto(true)}>Novo paciente</Button>
+            </div>
           )}
         </Field>
         <Field label="Atendimento" required>
@@ -144,7 +168,37 @@ export function AgendarPeloAdminModal({ diaInicial, pacienteInicial, onClose }) 
         <Field label="Avaliação para"><select value={para} onChange={(e) => setPara(e.target.value)}><option value="PILATES">Pilates</option><option value="FISIOTERAPIA">Fisioterapia</option></select></Field>
       )}
       {modalidade === "PILATES" && <label className="checkbox-row"><input type="checkbox" checked={experimental} onChange={(e) => setExperimental(e.target.checked)} /><span>Aula experimental (paciente ainda não liberado para o pilates)</span></label>}
-      <SeletorHorarioAdmin modalidade={modalidade} pacienteId={pacienteId} diaInicial={diaInicial} valor={escolha} onChange={setEscolha} />
+      {modalidade && (
+        <div className="seg-quando" role="group" aria-label="Quando">
+          <button type="button" className={!extra ? "ativo" : ""} aria-pressed={!extra} onClick={() => setExtra(false)}>Horários da agenda</button>
+          <button type="button" className={extra ? "ativo" : ""} aria-pressed={extra} onClick={() => { setExtra(true); setEscolha(null); }}>Outro dia ou horário</button>
+        </div>
+      )}
+      {modalidade && extra && (
+        <>
+          <div className="field-row">
+            <Field label="Dia" required><input type="date" min={chaveDia(new Date())} value={extraDia} onChange={(e) => setExtraDia(e.target.value)} /></Field>
+            <Field label="Início" required><input type="time" step="300" value={extraHora} onChange={(e) => setExtraHora(e.target.value)} /></Field>
+            <Field label="Duração" required>
+              <select value={extraMin} onChange={(e) => setExtraMin(Number(e.target.value))}>{[15, 20, 30, 40, 45, 50, 60, 90, 120].map((x) => <option key={x} value={x}>{x} min</option>)}</select>
+            </Field>
+          </div>
+          {extraNoPassado ? <div className="aviso-box">Este horário já passou.</div>
+            : <InfoBadge>Exceção da clínica: vale para qualquer dia, inclusive sexta, fim de semana e feriado, e fora da grade. O horário é criado só para este atendimento e some se ele for cancelado.</InfoBadge>}
+        </>
+      )}
+      {!extra && <SeletorHorarioAdmin modalidade={modalidade} pacienteId={pacienteId} diaInicial={diaInicial} valor={escolha} onChange={setEscolha} />}
     </ModalAcao>
+    {/* Fora do formulário de agendar: o envio do cadastro não pode disparar o "Agendar" */}
+      {novoAberto && (
+        <NovoPacienteModal onClose={(r, ok) => {
+          setNovoAberto(false);
+          if (ok && r?.id) { setCriado(r); setPacienteId(r.id); setEscolha(null); pacientes.recarregar(); }
+        }} />
+      )}
+      <SenhaGeradaModal senha={criado} titulo="Paciente cadastrado" onClose={() => setCriado(null)}>
+        <Button onClick={() => setCriado(null)}>Continuar agendamento</Button>
+      </SenhaGeradaModal>
+    </>
   );
 }

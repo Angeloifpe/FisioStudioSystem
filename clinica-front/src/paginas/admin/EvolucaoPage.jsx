@@ -44,7 +44,7 @@ export function AdminEvolucaoPage({ query }) {
   const p = (pacientes.dados || []).find((x) => x.id === pid);
   return (
     <AdminShell ativa="documentos">
-      <div className="page-title"><div><a className="btn-text" href={pid ? `#/admin/documentos?paciente=${pid}` : "#/admin/documentos"} style={{ fontSize: 14 }}>‹ Documentos</a><h1>Histórico</h1><p>Registros de atendimento de cada paciente.</p></div>{p && <div className="actions"><Button size="sm" onClick={() => setModal("novo")}>Novo registro</Button></div>}</div>
+      <div className="page-title"><div><a className="btn-text" href={pid ? `#/admin/documentos?paciente=${pid}` : "#/admin/documentos"} style={{ fontSize: 14 }}>‹ Documentos</a><h1>Histórico</h1><p className="page-desc">Registros de atendimento de cada paciente.</p></div>{p && <div className="actions"><Button size="sm" onClick={() => setModal("novo")}>Novo registro</Button></div>}</div>
       <div className="card card-sm" style={{ marginBottom: 18, maxWidth: 480 }}>
         <Field label="Paciente">
           <select value={pid} onChange={(e) => setPid(e.target.value)}>

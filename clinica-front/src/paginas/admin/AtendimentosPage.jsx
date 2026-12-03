@@ -46,7 +46,7 @@ export function AdminAtendimentosPage({ query }) {
   return (
     <AdminShell ativa="atendimentos">
       <div className="page-title">
-        <div><h1>Atendimentos</h1><p>{fmtDiaLongo(deChave(dia))}{ehHoje(deChave(dia)) ? " · hoje" : ""}</p></div>
+        <div><h1>Atendimentos</h1><p className="page-desc">Atendimentos do dia: presença, falta, evolução, agendar, remarcar e cancelar.</p><p>{fmtDiaLongo(deChave(dia))}{ehHoje(deChave(dia)) ? " · hoje" : ""}</p></div>
         <div className="actions">
           <Button size="sm" onClick={() => setModal({ tipo: "agendar" })}>Agendar paciente</Button>
         </div>

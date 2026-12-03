@@ -74,7 +74,7 @@ export function ContaPage() {
   const Shell = sessao?.papel === "ADMIN" ? AdminShell : PacienteShell;
   return (
     <Shell ativa="conta">
-      <div className="page-title"><div><h1>Minha conta</h1><p>{me?.email}</p></div></div>
+      <div className="page-title"><div><h1>Minha conta</h1><p className="page-desc">Seus dados de cadastro, foto de perfil e senha.</p><p>{me?.email}</p></div></div>
       <div className="cols">
         <div className="col" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div className="card"><FotoPerfil /></div>
