@@ -233,8 +233,15 @@
 .painel-card .painel-vazio{border:1px solid var(--borda);border-radius:14px;background:rgba(255,255,255,.6);}
 
 /* Painel: "Atendimentos de hoje" com a coluna Ações (as mesmas de Atendimentos) */
-@media (min-width:641px){
-  .tabela-painel .hora-linha{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.85fr) minmax(330px,1.7fr);}
+@media (min-width:901px){
+  .tabela-painel .hora-linha{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.7fr) minmax(0,1fr) minmax(220px,1.2fr);}
+}
+/* Tablet: paciente, atendimento e status numa linha; evolução e ações na de baixo */
+@media (min-width:641px) and (max-width:900px){
+  .tabela-painel .hora-linha{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);}
+  .tabela-painel .hora-linha > .atend-evolucao{grid-column:1 / 2;border-left:none;}
+  .tabela-painel .hora-linha > .atend-acoes{grid-column:2 / -1;}
+  .tabela-painel .tabela-cabecalho .hora-linha > :nth-child(n+4){display:none;}
 }
 .tabela-painel .hora-linha > .atend-acoes{flex-wrap:wrap;gap:6px 8px;}
 .tabela-painel .atend-acoes .btn-sm:not(.btn-text){padding:6px 14px;}

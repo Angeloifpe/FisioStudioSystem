@@ -4,7 +4,7 @@ import { ir } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell, ChipPrazo } from "./AdminShell";
 import { NovoHorarioModal } from "./modais/agenda";
-import { ChipEvolucao, useAcoesAtendimento } from "./AcoesAtendimento";
+import { StatusAtendimento, useAcoesAtendimento } from "./AcoesAtendimento";
 import { GET, qs } from "../../servicos/api";
 import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { chaveDia, fmtDiaLongo, fmtHora, segundaDaSemana } from "../../utils/datas";
@@ -29,7 +29,7 @@ export function AdminPainelPage() {
     return { atend, aguardandoFisio: resumo(avalFisio), aguardandoExp: resumo(experimentais), cancelados, remarcacoes };
   }, []);
   const [novoHorario, setNovoHorario] = useState(false);
-  const { acoes, modal: modalEvolucao } = useAcoesAtendimento(dados.recarregar);
+  const { acoes, evolucaoCol, modal: modalEvolucao } = useAcoesAtendimento(dados.recarregar);
   const d = dados.dados;
   const atendAtivos = d ? d.atend.filter((a) => a.status !== "CANCELADO") : [];
   const realizados = atendAtivos.filter((a) => a.status === "REALIZADO").length;
@@ -71,7 +71,7 @@ export function AdminPainelPage() {
           {porHorario.length > 0 && <div className="tabela-horarios tabela-painel">
             <div className="hora-grupo tabela-cabecalho">
               <div className="hora-rotulo">Horário</div>
-              <div className="hora-pacientes"><div className="hora-linha"><span>Paciente</span><span>Atendimento</span><span>Situação</span><span>Ações</span></div></div>
+              <div className="hora-pacientes"><div className="hora-linha"><span>Paciente</span><span>Atendimento</span><span>Status</span><span>Evolução</span><span>Ações</span></div></div>
             </div>
             {porHorario.map((g) => (
               <div key={g.hora} className="hora-grupo">
@@ -81,7 +81,8 @@ export function AdminPainelPage() {
                     <div key={a.id} className={`hora-linha ${ordem.get(a.id) % 2 ? "alternada" : ""}`}>
                       <a className="hora-nome" href={`#/admin/pacientes/${a.paciente_id}`}>{a.nome_completo}</a>
                       <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}<PagamentoChip a={a} /></span>
-                      <span className="hora-status"><StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} /><ChipPrazo a={a} /><ChipEvolucao a={a} /></span>
+                      <span className="hora-status">{a.status === "REALIZADO" || a.status === "FALTA" ? <StatusAtendimento a={a} /> : <StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} />}<ChipPrazo a={a} /></span>
+                      {evolucaoCol(a)}
                       {acoes(a)}
                     </div>
                   ))}

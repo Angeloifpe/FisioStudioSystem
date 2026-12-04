@@ -6,7 +6,7 @@ import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell } from "./AdminShell";
 
 import { AgendarPeloAdminModal } from "./modais/agendamento";
-import { ChipEvolucao, useAcoesAtendimento } from "./AcoesAtendimento";
+import { StatusAtendimento, useAcoesAtendimento } from "./AcoesAtendimento";
 import { GET, qs } from "../../servicos/api";
 import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { chaveDia, deChave, ehHoje, fmtDiaLongo, fmtHora } from "../../utils/datas";
@@ -29,7 +29,7 @@ export function AdminAtendimentosPage({ query }) {
     g.itens.push(a);
   }
 
-  const { acoes, modal: modalEvolucao } = useAcoesAtendimento(lista.recarregar);
+  const { acoes, evolucaoCol, modal: modalEvolucao } = useAcoesAtendimento(lista.recarregar);
 
   // Cor alternada linha a linha, contínua entre os horários
   const ordem = new Map(grupos.flatMap((g) => g.itens).map((a, i) => [a.id, i]));
@@ -52,12 +52,12 @@ export function AdminAtendimentosPage({ query }) {
         {lista.dados && itens.length === 0 && <Vazio>Nenhum atendimento neste dia.</Vazio>}
         {grupos.length > 0 && (
           <div className="atend-tabela">
-            <div className="atend-cab" aria-hidden="true"><span>Horário</span><span>Paciente</span><span>Atendimento</span><span>Situação</span><span>Ações</span></div>
+            <div className="atend-cab" aria-hidden="true"><span>Horário</span><span>Paciente</span><span>Atendimento</span><span>Status</span><span>Evolução</span><span>Ações</span></div>
             {grupos.map((g) => (
               <div key={g.hora} className="hora-grupo atend-grupo">
                 <div className="hora-rotulo">{g.hora}<span className="muted">até {g.ate}</span></div>
                 <div className="hora-pacientes">
-                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} alternada={ordem.get(a.id) % 2 === 1} acoes={acoes} />)}
+                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} alternada={ordem.get(a.id) % 2 === 1} acoes={acoes} evolucaoCol={evolucaoCol} />)}
                 </div>
               </div>
             ))}
@@ -71,10 +71,9 @@ export function AdminAtendimentosPage({ query }) {
   );
 }
 
-/** Uma linha da tabela. Situação: Compareceu ou Faltou (o que a clínica marcou) e a evolução. */
-function LinhaAtendimento({ a, alternada, acoes }) {
+/** Uma linha da tabela. Status: Compareceu ou Faltou (o que a clínica marcou). */
+function LinhaAtendimento({ a, alternada, acoes, evolucaoCol }) {
   const cancelado = a.status === "CANCELADO" || a.status === "CANCELAMENTO_SOLICITADO";
-  const presenca = a.status === "REALIZADO" ? <Chip color="verde">Compareceu</Chip> : a.status === "FALTA" ? <Chip color="vermelho">Faltou</Chip> : null;
   return (
     <div className={`atend-linha ${cancelado ? "cancelada" : ""} ${alternada ? "alternada" : ""}`}>
       <div className="atend-paciente">
@@ -86,7 +85,8 @@ function LinhaAtendimento({ a, alternada, acoes }) {
         {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
         {a.fixo_id && <Chip color="roxo">Fixo</Chip>}
       </div>
-      <div className="hora-status">{presenca}<ChipEvolucao a={a} />{!presenca && !a.registro_id && <span className="muted">—</span>}</div>
+      <div className="hora-status">{a.status === "REALIZADO" || a.status === "FALTA" ? <StatusAtendimento a={a} /> : <span className="muted">—</span>}</div>
+      {evolucaoCol(a)}
       {acoes(a)}
     </div>
   );

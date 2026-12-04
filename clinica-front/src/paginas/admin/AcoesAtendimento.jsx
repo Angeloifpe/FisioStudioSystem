@@ -9,9 +9,11 @@ import { primeiroNome } from "../../utils/formatos";
 
 const cancelado = (a) => a.status === "CANCELADO" || a.status === "CANCELAMENTO_SOLICITADO";
 
-/** Chip de evolução: aparece na coluna Situação depois que a evolução é registrada. */
-export function ChipEvolucao({ a }) {
-  return a.registro_id ? <Chip color="roxo">Evolução registrada</Chip> : null;
+/** Status de presença das tabelas: Compareceu / Faltou (o resto, como no sistema). */
+export function StatusAtendimento({ a }) {
+  if (a.status === "REALIZADO") return <Chip color="verde">Compareceu</Chip>;
+  if (a.status === "FALTA") return <Chip color="vermelho">Faltou</Chip>;
+  return null;
 }
 
 /**
@@ -39,8 +41,15 @@ export function useAcoesAtendimento(recarregar) {
         {/* Ações discretas (não parecem chips de status): a cor só aparece ao passar o mouse */}
         {a.status !== "REALIZADO" && <button type="button" className="acao-presenca" title="Marcar que o paciente compareceu" onClick={() => presenca(a, true)}><span aria-hidden="true">✓</span>Compareceu</button>}
         {a.status !== "FALTA" && <button type="button" className="acao-presenca falta" title="Marcar que o paciente faltou" onClick={() => presenca(a, false)}><span aria-hidden="true">✕</span>Faltou</button>}
-        <Button size="sm" variant="text" onClick={() => setEvolucao(a)}>{a.registro_id ? "Editar evolução" : "Registrar evolução"}</Button>
       </>}
+    </div>
+  );
+  // Coluna Evolução: "Registrar evolução" ou o status "Evolução registrada" com "Editar"
+  const evolucaoCol = (a) => (
+    <div className="atend-evolucao">
+      {a.registro_id
+        ? <><Chip color="roxo">Evolução registrada</Chip><Button size="sm" variant="text" onClick={() => setEvolucao(a)}>Editar</Button></>
+        : !cancelado(a) ? <Button size="sm" variant="text" onClick={() => setEvolucao(a)}>Registrar evolução</Button> : <span className="muted">—</span>}
     </div>
   );
   const modal = evolucao && (
@@ -48,5 +57,5 @@ export function useAcoesAtendimento(recarregar) {
       onClose={(r, ok) => { setEvolucao(null); if (ok) recarregar(); }}
       registro={evolucao.registro_id ? { id: evolucao.registro_id, data_atendimento: evolucao.registro_data, observacoes: evolucao.registro_observacoes } : undefined} />
   );
-  return { acoes, modal };
+  return { acoes, evolucaoCol, modal };
 }
