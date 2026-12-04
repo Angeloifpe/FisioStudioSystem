@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Carregando, Chip, ErroBox, ModChip, StatusChip, Vazio, PagamentoChip } from "../../componentes/basicos";
+import { Button, Carregando, Chip, ErroBox, ModChip, StatusChip, Vazio } from "../../componentes/basicos";
 import { ir } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell, ChipPrazo } from "./AdminShell";
@@ -80,7 +80,7 @@ export function AdminPainelPage() {
                   {g.itens.map((a) => (
                     <div key={a.id} className={`hora-linha ${ordem.get(a.id) % 2 ? "alternada" : ""}`}>
                       <a className="hora-nome" href={`#/admin/pacientes/${a.paciente_id}`}>{a.nome_completo}</a>
-                      <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}<PagamentoChip a={a} /></span>
+                      <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}</span>
                       <span className="hora-status">{a.status === "REALIZADO" || a.status === "FALTA" ? <StatusAtendimento a={a} /> : <StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} />}<ChipPrazo a={a} /></span>
                       {evolucaoCol(a)}
                       {acoes(a)}
