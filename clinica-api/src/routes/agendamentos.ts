@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { config } from '../config';
 import { query, queryOne, transacao } from '../db';
 import { ErroHttp, naoEncontrado } from '../erros';
+import { manterAgendaAberta } from '../agenda';
 import { autenticar, pacienteDe, somente, usuarioDe } from '../middlewares/auth';
 
 /** Módulo 2 — agendamentos, atendimentos e a interação paciente ↔ cliente. */
@@ -97,6 +98,7 @@ agendamentosRoutes.get('/fisioterapia/inicios', async (req, res) => {
     duracao_min: z.coerce.number().int().min(30).max(60).optional(),
   }).parse(req.query);
 
+  await manterAgendaAberta();
   let duracao = filtros.duracao_min;
   const pacienteId = u.papel === 'PACIENTE' ? pacienteDe(req) : filtros.paciente_id;
   if (u.papel === 'PACIENTE' || (!duracao && pacienteId)) {

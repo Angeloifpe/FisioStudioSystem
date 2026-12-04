@@ -30,7 +30,7 @@ export function ExperimentalPage() {
         </div>
       </div>
       <AvisoSemDevolucao experimental style={{ marginBottom: 20 }} />
-      <EscolherHorario modalidade="PILATES" diasAFrente={30} onConfirmar={confirmar} textoBotao="Continuar para o pagamento"
+      <EscolherHorario modalidade="PILATES" soExperimental diasAFrente={30} onConfirmar={confirmar} textoBotao="Continuar para o pagamento"
         resumo={[["Atendimento", "Aula experimental de pilates"]]} enviando={env.enviando} erro={env.erro} />
       <PagamentoModal pagamento={pagamento} onClose={fecharPagamento} />
     </PacienteShell>

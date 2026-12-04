@@ -7,12 +7,12 @@ import { GET, qs } from "../../servicos/api";
 import { addDias, chaveDia, deChave, fmtDiaCurto, fmtDiaLongo, fmtHora, isoLocal } from "../../utils/datas";
 
 // ---------- Escolher um horário aberto (avaliação, experimental, remarcação de pilates) ----------
-export function EscolherHorario({ modalidade, diasAFrente = 60, onConfirmar, textoBotao, resumo, enviando, erro, aviso, soRemarcacao = false, ate = null }) {
+export function EscolherHorario({ modalidade, diasAFrente = 60, onConfirmar, textoBotao, resumo, enviando, erro, aviso, soRemarcacao = false, soExperimental = false, ate = null }) {
   const horarios = useCarregar(() => GET(`/horarios${qs({ modalidade, ate: isoLocal(addDias(new Date(), diasAFrente)) })}`), [modalidade]);
   const [dia, setDia] = useState(null);
   const [sel, setSel] = useState(null);
   // Remarcação de pilates: só turmas que a clínica liberou para receber remarcações
-  const lista = (horarios.dados || []).filter((h) => (!soRemarcacao || h.aceita_remarcacao !== false) && (!ate || chaveDia(h.inicio) <= ate));
+  const lista = (horarios.dados || []).filter((h) => (!soRemarcacao || h.aceita_remarcacao !== false) && (!soExperimental || h.aceita_experimental !== false) && (!ate || chaveDia(h.inicio) <= ate));
   const dias = useMemo(() => new Set(lista.map((h) => chaveDia(h.inicio))), [horarios.dados]);
   const doDia = lista.filter((h) => dia && chaveDia(h.inicio) === dia)
     .map((h) => ({ chave: h.id, inicio: h.inicio, extra: h.capacidade > 1 ? `${h.vagas_restantes} vaga${h.vagas_restantes === 1 ? "" : "s"}` : null }));

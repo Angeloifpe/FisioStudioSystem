@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { config } from '../config';
 import { query, queryOne, transacao } from '../db';
 import { ErroHttp, naoEncontrado } from '../erros';
+import { manterAgendaAberta } from '../agenda';
 import { autenticar, somente, usuarioDe } from '../middlewares/auth';
 
 /** Módulo 2 — horários da agenda. */
@@ -25,10 +26,12 @@ horariosRoutes.get('/', async (req, res) => {
   }).parse(req.query);
 
   const admin = usuarioDe(req).papel === 'ADMIN';
+  await manterAgendaAberta();
 
   const horarios = await query(
     `SELECT id, modalidade, inicio, fim, capacidade, bloqueado, vagas_restantes,
-            (modalidade <> 'PILATES' OR fn_turma_aceita_remarcacao(id)) AS aceita_remarcacao
+            (modalidade <> 'PILATES' OR fn_turma_aceita_remarcacao(id)) AS aceita_remarcacao,
+            (modalidade = 'PILATES' AND fn_turma_aceita_experimental(id)) AS aceita_experimental
        FROM vw_horarios_vagas
       WHERE inicio >= COALESCE($1::timestamptz, now())
         AND ($2::timestamptz IS NULL OR inicio < $2)
