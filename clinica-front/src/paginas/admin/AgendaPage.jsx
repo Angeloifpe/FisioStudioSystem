@@ -5,7 +5,7 @@ import { ir, useApp } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { ModalAcao } from "../../componentes/Modal";
 import { AdminShell } from "./AdminShell";
-import { AbrirHorariosModal, FeriadosModal, FuncionamentoModal, NovoHorarioModal, VagasModal } from "./modais/agenda";
+import { FeriadosModal, FuncionamentoModal, VagasModal } from "./modais/agenda";
 import { CancelarDiaModal } from "./modais/atendimento";
 import { GET, PATCH, POST, qs } from "../../servicos/api";
 import { DOW_LONGO, addDias, chaveDia, deChave, ehHoje, fmtDataBR, fmtHora, isoLocal, segundaDaSemana, semanaPadrao } from "../../utils/datas";
@@ -26,7 +26,7 @@ export function AdminAgendaPage({ query }) {
   const { toast } = useApp();
   const fechar = (r, ok) => { setModal(null); if (ok) dados.recarregar(); };
   const mudar = (d) => ir(`#/admin/agenda?semana=${chaveDia(segundaDaSemana(d))}`);
-  const filtro = query.mod || "";
+  const filtro = query.mod === "AVALIACAO" ? "" : query.mod || "";
 
   async function bloquear(h) {
     try { await PATCH(`/horarios/${h.id}`, { bloqueado: !h.bloqueado }); toast(h.bloqueado ? "Horário desbloqueado." : "Horário bloqueado: ninguém agenda nele."); dados.recarregar(); }
@@ -37,18 +37,16 @@ export function AdminAgendaPage({ query }) {
   return (
     <AdminShell ativa="agenda">
       <div className="page-title">
-        <div><h1>Agenda</h1><p className="page-desc">Horários e vagas da semana. Abra horários, ajuste funcionamento e feriados, cancele um dia.</p><p>Semana de {fmtDataBR(semanaK)} a {fmtDataBR(chaveDia(addDias(seg, 4)))}</p></div>
+        <div><h1>Agenda</h1><p className="page-desc">Horários e vagas da semana. Ajuste funcionamento e feriados, bloqueie vagas ou cancele um dia.</p><p>Semana de {fmtDataBR(semanaK)} a {fmtDataBR(chaveDia(addDias(seg, 4)))}</p></div>
         <div className="actions">
           <Button variant="outline" size="sm" onClick={() => setModal("funcionamento")}>Funcionamento</Button>
           <Button variant="outline" size="sm" onClick={() => setModal("feriados")}>Feriados</Button>
-          <Button variant="outline" size="sm" onClick={() => setModal("abrir")}>Abrir horários</Button>
-          <Button size="sm" onClick={() => setModal("novo")}>Novo horário</Button>
         </div>
       </div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "space-between", marginBottom: 16 }}>
         <SeletorDia dia={semanaK} onMudar={mudar} passo={7} />
         <select className="select-inline" value={filtro} onChange={(e) => ir(`#/admin/agenda?semana=${semanaK}${e.target.value ? `&mod=${e.target.value}` : ""}`)}>
-          <option value="">Todas as modalidades</option><option value="AVALIACAO">Avaliação</option><option value="FISIOTERAPIA">Fisioterapia</option><option value="PILATES">Pilates</option>
+          <option value="">Todas as modalidades</option><option value="FISIOTERAPIA">Fisioterapia</option><option value="PILATES">Pilates</option>
         </select>
       </div>
       <ErroBox erro={dados.erro} onTentar={dados.recarregar} />
@@ -64,7 +62,8 @@ export function AdminAgendaPage({ query }) {
                 const k = chaveDia(d);
                 const fer = dados.dados.feriados.find((f) => f.data === k);
                 const cancelamentoDia = dados.dados.cancelamentos.find((c) => c.data === k);
-                const hs = dados.dados.horarios.filter((h) => chaveDia(h.inicio) === k && (!filtro || h.modalidade === filtro)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
+                // Só a agenda fixa (pilates e fisioterapia): avaliação e aula experimental são encaixes temporários
+                const hs = dados.dados.horarios.filter((h) => chaveDia(h.inicio) === k && h.modalidade !== "AVALIACAO" && (!filtro || h.modalidade === filtro)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
                 return (
                   <tbody key={k} className={ehHoje(d) ? "dia-hoje" : ""}>
                     <tr className="dia-linha">
@@ -116,8 +115,6 @@ export function AdminAgendaPage({ query }) {
           </div>
         </div>
       )}
-      {modal === "novo" && <NovoHorarioModal open onClose={fechar} diaInicial={semanaK} />}
-      {modal === "abrir" && <AbrirHorariosModal onClose={fechar} />}
       {modal === "feriados" && <FeriadosModal onClose={(r, ok) => { setModal(null); dados.recarregar(); }} />}
       {modal === "funcionamento" && <FuncionamentoModal onClose={() => setModal(null)} />}
       {modal?.cancelarDia && <CancelarDiaModal dia={modal.cancelarDia} onClose={fechar} />}

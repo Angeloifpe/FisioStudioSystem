@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Button, Carregando, Chip, ErroBox, ModChip, StatusChip, Vazio, PagamentoChip } from "../../componentes/basicos";
+import { Button, Carregando, Chip, ErroBox, ModChip, StatusChip, Vazio } from "../../componentes/basicos";
 import { ir } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AdminShell, ChipPrazo } from "./AdminShell";
 import { NovoHorarioModal } from "./modais/agenda";
+import { StatusAtendimento, useAcoesAtendimento } from "./AcoesAtendimento";
 import { GET, qs } from "../../servicos/api";
 import { PARA, nomeAvaliacao } from "../../utils/constantes";
 import { chaveDia, fmtDiaLongo, fmtHora, segundaDaSemana } from "../../utils/datas";
@@ -28,6 +29,7 @@ export function AdminPainelPage() {
     return { atend, aguardandoFisio: resumo(avalFisio), aguardandoExp: resumo(experimentais), cancelados, remarcacoes };
   }, []);
   const [novoHorario, setNovoHorario] = useState(false);
+  const { acoes, evolucaoCol, modal: modalEvolucao } = useAcoesAtendimento(dados.recarregar);
   const d = dados.dados;
   const atendAtivos = d ? d.atend.filter((a) => a.status !== "CANCELADO") : [];
   const realizados = atendAtivos.filter((a) => a.status === "REALIZADO").length;
@@ -58,8 +60,8 @@ export function AdminPainelPage() {
       {d && <>
         <div className="metrics-row" style={{ marginBottom: 24 }}>
           <Metrica cor="var(--primaria)" rotulo="Atendimentos hoje" valor={atendAtivos.length} extra={`${realizados} já realizado${realizados === 1 ? "" : "s"}`} href="#/admin/atendimentos" />
-          <Metrica cor="#3f7fa8" rotulo="Aguardando avaliação de fisioterapia" valor={d.aguardandoFisio.pacientes} extra={d.aguardandoFisio.naoPagos ? `${d.aguardandoFisio.naoPagos} não pago${d.aguardandoFisio.naoPagos === 1 ? "" : "s"}` : "todos pagos"} href="#/admin/pacientes?filtro=AVAL_FISIO" />
-          <Metrica cor="#c98a2f" rotulo="Aguardando aula experimental" valor={d.aguardandoExp.pacientes} extra={d.aguardandoExp.naoPagos ? `${d.aguardandoExp.naoPagos} não pago${d.aguardandoExp.naoPagos === 1 ? "" : "s"}` : "todos pagos"} href="#/admin/pacientes?filtro=EXPERIMENTAL" />
+          <Metrica cor="#3f7fa8" rotulo="Aguardando avaliação de fisioterapia" valor={d.aguardandoFisio.pacientes} extra={situacaoPagamento(d.aguardandoFisio)} href="#/admin/pacientes?filtro=AVAL_FISIO" />
+          <Metrica cor="#c98a2f" rotulo="Aguardando aula experimental" valor={d.aguardandoExp.pacientes} extra={situacaoPagamento(d.aguardandoExp)} href="#/admin/pacientes?filtro=EXPERIMENTAL" />
           <Metrica cor="#c98a2f" rotulo="Cancelamentos desta semana" valor={d.cancelados.length} extra={`${d.cancelados.filter((c) => c.cancelado_fora_do_prazo).length} contam como dados`} href="#/admin/pedidos" />
           <Metrica cor="#6b3a5c" rotulo="Remarcações desta semana" valor={remarcados} extra={remarcados === 1 ? "remarcada" : "remarcadas"} href="#/admin/pedidos" />
         </div>
@@ -69,7 +71,7 @@ export function AdminPainelPage() {
           {porHorario.length > 0 && <div className="tabela-horarios tabela-painel">
             <div className="hora-grupo tabela-cabecalho">
               <div className="hora-rotulo">Horário</div>
-              <div className="hora-pacientes"><div className="hora-linha"><span>Paciente</span><span>Atendimento</span><span>Situação</span></div></div>
+              <div className="hora-pacientes"><div className="hora-linha"><span>Paciente</span><span>Atendimento</span><span>Status</span><span>Evolução</span><span>Ações</span></div></div>
             </div>
             {porHorario.map((g) => (
               <div key={g.hora} className="hora-grupo">
@@ -78,8 +80,10 @@ export function AdminPainelPage() {
                   {g.itens.map((a) => (
                     <div key={a.id} className={`hora-linha ${ordem.get(a.id) % 2 ? "alternada" : ""}`}>
                       <a className="hora-nome" href={`#/admin/pacientes/${a.paciente_id}`}>{a.nome_completo}</a>
-                      <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}<PagamentoChip a={a} /></span>
-                      <span className="hora-status"><StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} /><ChipPrazo a={a} /></span>
+                      <span className="hora-tipo">{a.avaliacao_para ? <Chip color="amarelo">{nomeAvaliacao(a.avaliacao_para)}</Chip> : <ModChip mod={a.modalidade} experimental={a.experimental} />}</span>
+                      <span className="hora-status">{a.status === "REALIZADO" || a.status === "FALTA" ? <StatusAtendimento a={a} /> : <StatusChip status={a.status} aguardandoPagamento={a.aguardando_pagamento} />}<ChipPrazo a={a} /></span>
+                      {evolucaoCol(a)}
+                      {acoes(a)}
                     </div>
                   ))}
                 </div>
@@ -88,9 +92,16 @@ export function AdminPainelPage() {
           </div>}
         </div>
       </>}
+      {modalEvolucao}
       <NovoHorarioModal open={novoHorario} onClose={(r, ok) => { setNovoHorario(false); if (ok) dados.recarregar(); }} />
     </AdminShell>
   );
+}
+
+/** Pagamento dos primeiros atendimentos; sem ninguém aguardando, não mostra nada. */
+function situacaoPagamento({ pacientes, naoPagos }) {
+  if (!pacientes) return "";
+  return naoPagos ? `${naoPagos} não pago${naoPagos === 1 ? "" : "s"}` : "todos pagos";
 }
 
 export function Metrica({ cor, rotulo, valor, extra, href }) {

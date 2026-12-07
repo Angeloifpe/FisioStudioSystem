@@ -71,3 +71,26 @@
 .seg-quando button{flex:1;border:0;background:#fff;padding:11px 10px;font-size:14px;font-weight:600;color:var(--ameixa-escura);}
 .seg-quando button + button{border-left:1.5px solid var(--lilas-input);}
 .seg-quando button.ativo{background:var(--primaria);color:#fff;}
+
+/* Evolução de uma consulta: a data é a da consulta (fixa) */
+.data-fixa{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:var(--lilas-claro);font-size:14px;}
+.data-fixa span{color:var(--texto-secundario);font-weight:500;}
+.data-fixa strong{color:var(--ameixa-escura);font-size:15px;}
+
+/* Funcionamento: editar as faixas de um dia */
+.func-editar{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+.func-faixa{display:flex;align-items:center;gap:6px;}
+.func-faixa input{border:1.5px solid var(--lilas-input);border-radius:10px;padding:5px 6px;font-size:14px;color:var(--ameixa-escura);background:#fff;}
+.func-remover{border:none;background:transparent;color:#c24b4b;width:26px;height:26px;border-radius:50%;font-size:17px;line-height:1;cursor:pointer;}
+.func-remover:hover{background:#fbeaea;}
+.func-acoes{display:flex;gap:6px;align-items:center;}
+.func-editar-btn{font-size:13px!important;padding:2px 0!important;margin-top:2px;}
+.tabela-funcionamento td:nth-child(2) .func-faixa{white-space:nowrap;}
+
+/* Grade: cor e sigla do tipo de cada horário */
+.grade-chip .grade-tipo{font-size:10.5px;font-weight:700;opacity:.75;margin-left:4px;letter-spacing:.2px;}
+.grade-chip.grade-pilates{background:var(--chip-lilas-bg);color:#6e3f5e;}
+.grade-chip.grade-experimental{background:#efe3f7;color:#5d3a72;}
+.grade-chip.grade-avaliacao{background:var(--amarelo-bg);color:var(--amarelo-fg);}
+.grade-chip.grade-fisioterapia{background:var(--azul-bg);color:var(--azul-fg);}
+.grade-nova select{border:1.5px solid var(--lilas-input);border-radius:10px;padding:6px 8px;font-size:14px;color:var(--ameixa-escura);background:#fff;}

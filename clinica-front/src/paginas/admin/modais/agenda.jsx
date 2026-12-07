@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Modal, ModalAcao } from "../../../componentes/Modal";
 import { Button, Carregando, Chip, ErroBox, Field, InfoBadge } from "../../../componentes/basicos";
 import { useApp } from "../../../componentes/contexto";
@@ -55,7 +55,7 @@ export function AbrirHorariosModal({ onClose }) {
   const [aval, setAval] = useState(AVALIACOES_PADRAO);
   const avaliacoes = DIAS_ABRIR.filter(([d]) => aval[d][0]).map(([d]) => ({ dia_semana: d, inicio: aval[d][0], minutos: aval[d][1] }));
   return (
-    <ModalAcao open onClose={onClose} title="Abrir horários" subtitle="Abre as aulas e avaliações do período (até 120 dias). Pula feriados, o que já existe e o que não cabe no funcionamento."
+    <ModalAcao open onClose={onClose} title="Abrir horários"
       textoBotao="Abrir horários" acao={() => POST("/horarios/abrir-periodo", { de, ate, pilates, avaliacoes })}
       sucesso={(r) => `${r.aulas_abertas} aula(s) de pilates e ${r.avaliacoes_abertas} avaliação(ões) aberta(s).`}>
       <div className="field-row">
@@ -132,7 +132,12 @@ export function FeriadosModal({ onClose }) {
   );
 }
 
-/** Funcionamento e grade: horários das aulas de pilates de cada dia, com adicionar e retirar. */
+// Tipos de horário da grade. "Aula experimental" é uma turma de pilates que também recebe experimentais.
+const TIPOS_GRADE = { PILATES: "Pilates", EXPERIMENTAL: "Aula experimental", AVALIACAO: "Avaliação", FISIOTERAPIA: "Fisioterapia" };
+const SIGLA_TIPO = { PILATES: "", EXPERIMENTAL: "", AVALIACAO: "Avaliação", FISIOTERAPIA: "Fisio" };
+const tipoDaAula = (a) => ((a.tipo || "PILATES") === "PILATES" ? (a.aceita_experimental ? "EXPERIMENTAL" : "PILATES") : a.tipo);
+
+/** Funcionamento e grade: horários de cada dia com o tipo de atendimento, com adicionar e retirar. */
 export function FuncionamentoModal({ onClose }) {
   const { toast } = useApp();
   const d = useCarregar(async () => {
@@ -141,14 +146,21 @@ export function FuncionamentoModal({ onClose }) {
   }, []);
   const [adicionando, setAdicionando] = useState(null); // dia_semana
   const [novaHora, setNovaHora] = useState("");
+  const [novoTipo, setNovoTipo] = useState("PILATES");
+  const [novaDuracao, setNovaDuracao] = useState(60);
   const [retirar, setRetirar] = useState(null); // { dia, aula, fixos }
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
+  const [ampliar, setAmpliar] = useState(null); // { dia, doDia, hora, fim, novas }
+  const [editFunc, setEditFunc] = useState(null); // { dia, faixas: [{abre, fecha}] }
+  const topo = useRef(null);
+  // Avisos e confirmações aparecem no topo da janela: rola até eles
+  useEffect(() => { if (ampliar || retirar || erro) topo.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [ampliar, retirar, erro]);
 
   const dias = d.dados
     ? d.dados.func.filter((x) => x.dia_semana <= 5 || x.aberto).map((x) => ({ ...x, aulas: d.dados.grade.find((g) => g.dia_semana === x.dia_semana)?.aulas || [] }))
     : [];
-  const gradeAtual = () => d.dados.grade.flatMap((g) => g.aulas.map((a) => ({ dia_semana: g.dia_semana, inicio: a.inicio, fim: a.fim, capacidade: a.capacidade, aceita_remarcacao: a.aceita_remarcacao })));
+  const gradeAtual = () => d.dados.grade.flatMap((g) => g.aulas.map((a) => ({ dia_semana: g.dia_semana, inicio: a.inicio, fim: a.fim, capacidade: a.capacidade, aceita_remarcacao: a.aceita_remarcacao, tipo: a.tipo || "PILATES", aceita_experimental: a.aceita_experimental })));
   const somaMin = (h, min) => { const [hh, mm] = h.split(":").map(Number); const t = Math.min(hh * 60 + mm + min, 23 * 60 + 59); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 
   async function salvar(lista, abrirAulas) {
@@ -162,22 +174,51 @@ export function FuncionamentoModal({ onClose }) {
     } finally { setSalvando(false); }
   }
 
-  async function adicionar(dia) {
+  // Faixas do dia com a aula nova incluída: junta as que se tocam ou se sobrepõem
+  const faixasComAula = (faixas, abre, fecha) => {
+    const lista = [...faixas, { abre, fecha }].sort((a, b) => a.abre.localeCompare(b.abre));
+    const r = [];
+    for (const x of lista) {
+      const u = r[r.length - 1];
+      if (u && x.abre <= u.fecha) u.fecha = x.fecha > u.fecha ? x.fecha : u.fecha;
+      else r.push({ ...x });
+    }
+    return r;
+  };
+  const textoFaixas = (fx) => (fx.length ? fx.map((f) => `${f.abre} às ${f.fecha}`).join(" e ") : "fechado");
+
+  async function adicionar(dia, ampliarFuncionamento = false) {
     const doDia = dias.find((x) => x.dia_semana === dia);
     if (!/^\d{2}:\d{2}$/.test(novaHora)) { setErro(new Error("Escolha o horário")); return; }
-    const fimAula = somaMin(novaHora, 60);
-    if (!doDia.faixas.some((f) => novaHora >= f.abre && fimAula <= f.fecha)) {
-      setErro(new Error(`${novaHora} fica fora do funcionamento de ${doDia.dia} (${doDia.aberto ? doDia.faixas.map((f) => `${f.abre} às ${f.fecha}`).join(" e ") : "fechado"}). A aula dura 1 hora.`));
+    const fimAula = somaMin(novaHora, novaDuracao);
+    const bate = doDia.aulas.find((a) => a.inicio < fimAula && a.fim > novaHora);
+    if (bate) { setErro(new Error(`${novaHora} às ${fimAula} bate com o horário de ${bate.inicio} às ${bate.fim} da ${doDia.dia}`)); return; }
+    const cabe = doDia.faixas.some((f) => novaHora >= f.abre && fimAula <= f.fecha);
+    // Fora do funcionamento: a clínica decide ampliar o horário do dia
+    if (!cabe && !ampliarFuncionamento) {
+      setErro(null);
+      setAmpliar({ dia, doDia, hora: novaHora, fim: fimAula, novas: faixasComAula(doDia.faixas, novaHora, fimAula) });
       return;
     }
-    if (doDia.aulas.some((a) => a.inicio === novaHora)) { setErro(new Error(`${doDia.dia} já tem aula às ${novaHora}`)); return; }
+    let funcionamentoAntes = null;
     try {
-      const r = await salvar([...gradeAtual(), { dia_semana: dia, inicio: novaHora, fim: fimAula }], { dia_semana: dia, inicio: novaHora });
+      if (!cabe) {
+        funcionamentoAntes = d.dados.func.filter((x) => x.dia_semana <= 5).flatMap((x) => x.faixas.map((f) => ({ dia_semana: x.dia_semana, ...f })));
+        const outros = funcionamentoAntes.filter((x) => x.dia_semana !== dia);
+        await PUT("/horarios/funcionamento", [...outros, ...ampliar.novas.map((f) => ({ dia_semana: dia, ...f }))]);
+      }
+      const tipo = novoTipo === "EXPERIMENTAL" ? "PILATES" : novoTipo;
+      const novo = { dia_semana: dia, inicio: novaHora, fim: fimAula, tipo, ...(tipo === "PILATES" ? { aceita_experimental: novoTipo === "EXPERIMENTAL" } : {}) };
+      const r = await salvar([...gradeAtual(), novo], { dia_semana: dia, inicio: novaHora });
       toast(r.abertas
-        ? `Horário ${novaHora} adicionado na ${doDia.dia}. ${r.abertas} aula(s) aberta(s) na agenda.`
+        ? `${TIPOS_GRADE[novoTipo]} às ${novaHora} adicionado(a) na ${doDia.dia}. ${r.abertas} horário(s) aberto(s) na agenda.`
         : `Horário ${novaHora} adicionado na ${doDia.dia}, mas nenhuma aula foi aberta: nas próximas semanas esse horário já está ocupado por outro atendimento na agenda (ou é feriado).`, !r.abertas);
-      setAdicionando(null); setNovaHora(""); d.recarregar();
-    } catch (x) { setErro(x); }
+      setAdicionando(null); setNovaHora(""); setAmpliar(null); d.recarregar();
+    } catch (x) {
+      // A aula não entrou: o funcionamento volta a ser o de antes
+      if (funcionamentoAntes) await PUT("/horarios/funcionamento", funcionamentoAntes).catch(() => {});
+      setErro(x);
+    }
   }
 
   // Turmas mais difíceis podem deixar de receber alunos remarcados (vale na hora)
@@ -187,6 +228,37 @@ export function FuncionamentoModal({ onClose }) {
     try {
       await PATCH("/pilates/grade/remarcacao", { dia_semana: dia.dia_semana, inicio: aula.inicio, aceita });
       toast(aceita ? `${aula.inicio} de ${dia.dia} volta a receber remarcações.` : `${aula.inicio} de ${dia.dia} não recebe mais remarcações.`);
+      d.recarregar();
+    } catch (x) { setErro(x); } finally { setMudandoRemarcacao(null); }
+  }
+
+  async function salvarFuncionamento() {
+    const dia = dias.find((x) => x.dia_semana === editFunc.dia);
+    const faixas = editFunc.faixas.filter((x) => x.abre || x.fecha);
+    if (faixas.some((x) => !/^\d{2}:\d{2}$/.test(x.abre) || !/^\d{2}:\d{2}$/.test(x.fecha))) { setErro(new Error("Preencha a abertura e o fechamento de cada faixa")); return; }
+    if (faixas.some((x) => x.fecha <= x.abre)) { setErro(new Error("O fechamento precisa ser depois da abertura")); return; }
+    const ord = [...faixas].sort((a, b) => a.abre.localeCompare(b.abre));
+    if (ord.some((x, i) => i && x.abre < ord[i - 1].fecha)) { setErro(new Error(`Faixas sobrepostas na ${dia.dia}`)); return; }
+    // As aulas da grade precisam continuar dentro do funcionamento
+    const fora = dia.aulas.filter((a) => !ord.some((x) => a.inicio >= x.abre && a.fim <= x.fecha));
+    if (fora.length) { setErro(new Error(`As aulas de ${fora.map((a) => a.inicio).join(", ")} ficariam fora do funcionamento de ${dia.dia}. Retire essas aulas antes (×) ou ajuste as faixas.`)); return; }
+    const outros = d.dados.func.filter((x) => x.dia_semana <= 5 && x.dia_semana !== editFunc.dia).flatMap((x) => x.faixas.map((fx) => ({ dia_semana: x.dia_semana, ...fx })));
+    const todas = [...outros, ...ord.map((x) => ({ dia_semana: editFunc.dia, abre: x.abre, fecha: x.fecha }))];
+    if (!todas.length) { setErro(new Error("A clínica precisa abrir em pelo menos um dia")); return; }
+    setSalvando(true); setErro(null);
+    try {
+      await PUT("/horarios/funcionamento", todas);
+      toast(ord.length ? `Funcionamento de ${dia.dia}: ${textoFaixas(ord)}.` : `${dia.dia} agora fica fechada.`);
+      setEditFunc(null); d.recarregar();
+    } catch (x) { setErro(x); } finally { setSalvando(false); }
+  }
+  const mudarFaixa = (i, campo, v) => setEditFunc((e) => ({ ...e, faixas: e.faixas.map((x, j) => (j === i ? { ...x, [campo]: v } : x)) }));
+
+  async function mudarExperimental(dia, aula, aceita) {
+    setMudandoRemarcacao(`${dia.dia_semana}|${aula.inicio}`); setErro(null);
+    try {
+      await PATCH("/pilates/grade/experimental", { dia_semana: dia.dia_semana, inicio: aula.inicio, aceita });
+      toast(aceita ? `${aula.inicio} de ${dia.dia} passa a receber aula experimental.` : `${aula.inicio} de ${dia.dia} não recebe mais aula experimental.`);
       d.recarregar();
     } catch (x) { setErro(x); } finally { setMudandoRemarcacao(null); }
   }
@@ -202,55 +274,20 @@ export function FuncionamentoModal({ onClose }) {
   }
 
   return (
-    <Modal open onClose={onClose} title="Funcionamento e grade da clínica" subtitle="Horário de atendimento e horários das aulas de pilates de cada dia da semana." wide>
+    <Modal open onClose={onClose} title="Funcionamento e grade da clínica" subtitle="Horário de atendimento e os horários de cada dia, com o tipo de atendimento." wide>
       {d.carregando && !d.dados && <Carregando />}
       <ErroBox erro={d.erro || erro} />
-      {d.dados && (
-        <div className="table-wrap">
-          <table className="table tabela-funcionamento">
-            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Horários</th><th>Aceita remarcação</th></tr></thead>
-            <tbody>
-              {dias.map((x) => (
-                <tr key={x.dia_semana}>
-                  <td data-label="Dia" style={{ fontWeight: 600, textTransform: "capitalize" }}>{x.dia}</td>
-                  <td data-label="Funcionamento">{x.aberto ? x.faixas.map((f) => <div key={f.abre}>{f.abre} às {f.fecha}</div>) : <Chip color="cinza">Fechado</Chip>}</td>
-                  <td data-label="Horários">
-                    <div className="ag-tags grade-horarios">
-                      {x.aulas.map((a) => (
-                        <span key={a.inicio} className="chip chip-roxo grade-chip">
-                          {a.inicio}
-                          <button type="button" aria-label={`Retirar ${a.inicio} de ${x.dia}`} title="Retirar horário" disabled={salvando}
-                            onClick={() => { setErro(null); setAdicionando(null); setRetirar({ dia: x, aula: a, fixos: d.dados.fixos.filter((f) => f.dia_semana === x.dia_semana && f.hora === a.inicio) }); }}>×</button>
-                        </span>
-                      ))}
-                      {!x.aulas.length && adicionando !== x.dia_semana && <span className="muted">Sem horários</span>}
-                      {x.aberto && adicionando !== x.dia_semana && (
-                        <button type="button" className="chip grade-add" onClick={() => { setErro(null); setRetirar(null); setNovaHora(""); setAdicionando(x.dia_semana); }}>+ Adicionar</button>
-                      )}
-                      {adicionando === x.dia_semana && (
-                        <span className="grade-nova">
-                          <input type="time" step="600" value={novaHora} onChange={(e) => setNovaHora(e.target.value)} aria-label={`Novo horário de ${x.dia}`} autoFocus />
-                          <Button size="sm" carregando={salvando} onClick={() => adicionar(x.dia_semana)}>Adicionar</Button>
-                          <Button size="sm" variant="text" onClick={() => { setAdicionando(null); setErro(null); }}>Voltar</Button>
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td data-label="Aceita remarcação">
-                    <div className="ag-tags grade-horarios">
-                      {x.aulas.map((a) => (
-                        <label key={a.inicio} className={`chip grade-remarcacao ${a.aceita_remarcacao ? "chip-verde" : "chip-cinza"}`} title={a.aceita_remarcacao ? "Recebe alunos remarcados" : "Não recebe alunos remarcados"}>
-                          <input type="checkbox" checked={!!a.aceita_remarcacao} disabled={!!mudandoRemarcacao} onChange={(e) => mudarRemarcacao(x, a, e.target.checked)} />
-                          {a.inicio}
-                        </label>
-                      ))}
-                      {!x.aulas.length && <span className="muted">—</span>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div ref={topo} />
+      {ampliar && (
+        <div className="aviso-box grade-confirma">
+          <div style={{ flex: 1 }}>
+            <strong>{ampliar.hora} fica fora do funcionamento de {ampliar.doDia.dia} ({textoFaixas(ampliar.doDia.faixas)}).</strong>
+            <p style={{ marginTop: 4 }}>O horário vai de {ampliar.hora} às {ampliar.fim}. Para incluí-lo, o funcionamento de {ampliar.doDia.dia} passa a ser <strong>{textoFaixas(ampliar.novas)}</strong>.</p>
+          </div>
+          <div className="modal-acoes" style={{ marginTop: 0 }}>
+            <Button size="sm" variant="outline" onClick={() => setAmpliar(null)}>Voltar</Button>
+            <Button size="sm" carregando={salvando} onClick={() => adicionar(ampliar.dia, true)}>Ampliar e adicionar</Button>
+          </div>
         </div>
       )}
       {retirar && (
@@ -268,6 +305,93 @@ export function FuncionamentoModal({ onClose }) {
             <Button size="sm" variant="outline" onClick={() => setRetirar(null)}>Voltar</Button>
             <Button size="sm" variant="danger" carregando={salvando} onClick={confirmarRetirada}>Retirar horário</Button>
           </div>
+        </div>
+      )}
+      {d.dados && (
+        <div className="table-wrap">
+          <table className="table tabela-funcionamento">
+            <thead><tr><th>Dia</th><th>Funcionamento</th><th>Horários</th><th>Aceita remarcação</th><th>Aceita experimental</th></tr></thead>
+            <tbody>
+              {dias.map((x) => (
+                <tr key={x.dia_semana}>
+                  <td data-label="Dia" style={{ fontWeight: 600, textTransform: "capitalize" }}>{x.dia}</td>
+                  <td data-label="Funcionamento">
+                    {editFunc?.dia === x.dia_semana ? (
+                      <div className="func-editar">
+                        {editFunc.faixas.map((fx, i) => (
+                          <div key={i} className="func-faixa">
+                            <input type="time" step="300" aria-label={`Abertura ${i + 1} de ${x.dia}`} value={fx.abre} onChange={(e) => mudarFaixa(i, "abre", e.target.value)} />
+                            <span>às</span>
+                            <input type="time" step="300" aria-label={`Fechamento ${i + 1} de ${x.dia}`} value={fx.fecha} onChange={(e) => mudarFaixa(i, "fecha", e.target.value)} />
+                            <button type="button" className="func-remover" title="Retirar esta faixa" aria-label={`Retirar faixa ${i + 1}`} onClick={() => setEditFunc((e) => ({ ...e, faixas: e.faixas.filter((_, j) => j !== i) }))}>×</button>
+                          </div>
+                        ))}
+                        {!editFunc.faixas.length && <span className="muted">Fechado</span>}
+                        <button type="button" className="btn-text func-mais" onClick={() => setEditFunc((e) => ({ ...e, faixas: [...e.faixas, { abre: "", fecha: "" }] }))}>+ Faixa</button>
+                        <div className="func-acoes">
+                          <Button size="sm" carregando={salvando} onClick={salvarFuncionamento}>Salvar</Button>
+                          <Button size="sm" variant="text" onClick={() => { setEditFunc(null); setErro(null); }}>Voltar</Button>
+                        </div>
+                      </div>
+                    ) : <>
+                      {x.aberto ? x.faixas.map((f) => <div key={f.abre}>{f.abre} às {f.fecha}</div>) : <Chip color="cinza">Fechado</Chip>}
+                      {x.dia_semana <= 5 && <button type="button" className="btn-text func-editar-btn" onClick={() => { setErro(null); setAmpliar(null); setRetirar(null); setEditFunc({ dia: x.dia_semana, faixas: x.faixas.map((fx) => ({ ...fx })) }); }}>Editar</button>}
+                    </>}
+                  </td>
+                  <td data-label="Horários">
+                    <div className="ag-tags grade-horarios">
+                      {x.aulas.map((a) => (
+                        <span key={a.inicio} className={`chip grade-chip grade-${tipoDaAula(a).toLowerCase()}`} title={`${TIPOS_GRADE[tipoDaAula(a)]}: ${a.inicio} às ${a.fim}`}>
+                          {a.inicio}{SIGLA_TIPO[tipoDaAula(a)] && <small className="grade-tipo">{SIGLA_TIPO[tipoDaAula(a)]}</small>}
+                          <button type="button" aria-label={`Retirar ${a.inicio} de ${x.dia}`} title="Retirar horário" disabled={salvando}
+                            onClick={() => { setErro(null); setAdicionando(null); setRetirar({ dia: x, aula: a, fixos: d.dados.fixos.filter((f) => f.dia_semana === x.dia_semana && f.hora === a.inicio) }); }}>×</button>
+                        </span>
+                      ))}
+                      {!x.aulas.length && adicionando !== x.dia_semana && <span className="muted">Sem horários</span>}
+                      {x.dia_semana <= 5 && adicionando !== x.dia_semana && (
+                        <button type="button" className="chip grade-add" onClick={() => { setErro(null); setRetirar(null); setAmpliar(null); setNovaHora(""); setNovoTipo("PILATES"); setNovaDuracao(60); setAdicionando(x.dia_semana); }}>+ Adicionar</button>
+                      )}
+                      {adicionando === x.dia_semana && (
+                        <span className="grade-nova">
+                          <select value={novoTipo} aria-label={`Tipo do novo horário de ${x.dia}`} onChange={(e) => { setNovoTipo(e.target.value); setNovaDuracao(e.target.value === "FISIOTERAPIA" || e.target.value === "AVALIACAO" ? 30 : 60); }}>
+                            {Object.entries(TIPOS_GRADE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                          </select>
+                          <input type="time" step="300" value={novaHora} onChange={(e) => setNovaHora(e.target.value)} aria-label={`Início do novo horário de ${x.dia}`} autoFocus />
+                          <select value={novaDuracao} aria-label="Duração" onChange={(e) => setNovaDuracao(Number(e.target.value))}>
+                            {[30, 40, 45, 50, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}
+                          </select>
+                          <Button size="sm" carregando={salvando} onClick={() => adicionar(x.dia_semana)}>Adicionar</Button>
+                          <Button size="sm" variant="text" onClick={() => { setAdicionando(null); setErro(null); setAmpliar(null); }}>Voltar</Button>
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td data-label="Aceita remarcação">
+                    <div className="ag-tags grade-horarios">
+                      {x.aulas.filter((a) => tipoDaAula(a) !== "AVALIACAO" && tipoDaAula(a) !== "FISIOTERAPIA").map((a) => (
+                        <label key={a.inicio} className={`chip grade-remarcacao ${a.aceita_remarcacao ? "chip-verde" : "chip-cinza"}`} title={a.aceita_remarcacao ? "Recebe alunos remarcados" : "Não recebe alunos remarcados"}>
+                          <input type="checkbox" checked={!!a.aceita_remarcacao} disabled={!!mudandoRemarcacao} onChange={(e) => mudarRemarcacao(x, a, e.target.checked)} />
+                          {a.inicio}
+                        </label>
+                      ))}
+                      {!x.aulas.some((a) => (a.tipo || "PILATES") === "PILATES") && <span className="muted">—</span>}
+                    </div>
+                  </td>
+                  <td data-label="Aceita experimental">
+                    <div className="ag-tags grade-horarios">
+                      {x.aulas.filter((a) => (a.tipo || "PILATES") === "PILATES").map((a) => (
+                        <label key={a.inicio} className={`chip grade-remarcacao ${a.aceita_experimental ? "chip-amarelo" : "chip-cinza"}`} title={a.aceita_experimental ? "Recebe aula experimental" : "Não recebe aula experimental"}>
+                          <input type="checkbox" checked={!!a.aceita_experimental} disabled={!!mudandoRemarcacao} onChange={(e) => mudarExperimental(x, a, e.target.checked)} />
+                          {a.inicio}
+                        </label>
+                      ))}
+                      {!x.aulas.some((a) => (a.tipo || "PILATES") === "PILATES") && <span className="muted">—</span>}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </Modal>

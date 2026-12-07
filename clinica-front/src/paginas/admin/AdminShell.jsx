@@ -35,8 +35,10 @@ export function ChipPrazo({ a }) {
   if (a.status !== "CANCELADO" || a.cancelado_fora_do_prazo == null) return null;
   if (a.reposicao_liberada) return <Chip color="verde">Remarcação liberada</Chip>;
   if (a.experimental || a.modalidade === "AVALIACAO") return a.remarcado ? <Chip color="verde">Remarcado</Chip> : <Chip color="cinza">Sem devolução</Chip>;
+  // Fisioterapia cancelada sempre conta como sessão feita: o chip não diria nada novo
+  if (a.modalidade === "FISIOTERAPIA") return null;
   if (!a.cancelado_fora_do_prazo) return <Chip color="verde">No prazo</Chip>;
-  return <Chip color="vermelho">{a.modalidade === "FISIOTERAPIA" ? "Sessão feita" : "Aula dada"}</Chip>;
+  return <Chip color="vermelho">Aula dada</Chip>;
 }
 
 export function QueixaResumo({ queixa, inicio, diagnostico, semDiagnostico, compacto }) {

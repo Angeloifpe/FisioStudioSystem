@@ -3,7 +3,7 @@ import { ModalAcao } from "../../../componentes/Modal";
 import { Field } from "../../../componentes/basicos";
 import { PATCH, POST } from "../../../servicos/api";
 import { MOD, PARA, nomeAvaliacao } from "../../../utils/constantes";
-import { chaveDia, deChave, fmtDiaLongo, fmtQuando } from "../../../utils/datas";
+import { chaveDia, deChave, fmtDataBR, fmtDiaLongo, fmtQuando } from "../../../utils/datas";
 import { primeiroNome } from "../../../utils/formatos";
 
 export function ConcluirAvaliacaoModal({ a, onClose }) {
@@ -92,7 +92,8 @@ export function CancelarDiaModal({ dia, onClose }) {
 /** Escolhe um horário aberto (lista) ou, na fisioterapia, um início com a duração do paciente. */
 
 export function RegistroModal({ pacienteId, agendamento, registro, onClose }) {
-  const [data, setData] = useState(registro?.data_atendimento || (agendamento ? chaveDia(agendamento.inicio) : chaveDia(new Date())));
+  // Evolução de uma consulta: a data é a da consulta e não muda
+  const [data, setData] = useState(agendamento ? chaveDia(agendamento.inicio) : registro?.data_atendimento || chaveDia(new Date()));
   const [obs, setObs] = useState(registro?.observacoes || "");
   return (
     <ModalAcao open onClose={onClose} title={registro ? "Editar evolução" : "Registrar evolução"} wide
@@ -102,7 +103,9 @@ export function RegistroModal({ pacienteId, agendamento, registro, onClose }) {
         ? PATCH(`/registros/${registro.id}`, { data_atendimento: data, observacoes: obs.trim() })
         : POST("/registros", { paciente_id: pacienteId, data_atendimento: data, observacoes: obs.trim(), agendamento_id: agendamento?.id })}
       sucesso="Evolução salva.">
-      <Field label="Data do atendimento" required><input type="date" value={data} onChange={(e) => setData(e.target.value)} /></Field>
+      {agendamento || registro?.agendamento_id
+        ? <div className="data-fixa"><span>Data do atendimento</span><strong>{fmtDataBR(data)}</strong></div>
+        : <Field label="Data do atendimento" required><input type="date" value={data} onChange={(e) => setData(e.target.value)} /></Field>}
       <Field label="Evolução / observações" required>
         <textarea style={{ minHeight: 160 }} maxLength={10000} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: melhora da amplitude do ombro; mantido fortalecimento de manguito." />
       </Field>

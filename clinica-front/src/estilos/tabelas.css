@@ -43,8 +43,8 @@
 .atend-card .atend-paciente{justify-content:center;}
 .atend-card .atend-linha:only-child{flex:1;}
 @media (min-width:1201px){
-  .atend-card .atend-cab{grid-template-columns:112px minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.9fr);}
-  .atend-card .atend-linha{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.9fr);}
+  .atend-card .atend-cab{grid-template-columns:112px minmax(0,1.15fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,1.05fr) minmax(0,1.25fr);}
+  .atend-card .atend-linha{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,1.05fr) minmax(0,1.25fr);}
   .atend-card .atend-linha > * + *, .atend-card .atend-cab > span + span{border-left:1px solid var(--borda);}
 }
 @media (max-width:1200px){
@@ -171,3 +171,21 @@ html::-webkit-scrollbar-track{background:#f5edf2;}
 .abrir-aval{display:flex;flex-direction:column;gap:4px;}
 .abrir-linha{display:grid;grid-template-columns:80px 1fr 1fr;gap:10px;align-items:center;font-size:14px;}
 .abrir-linha :is(input,select){width:100%;min-width:0;padding:5px 12px;border:1px solid var(--borda);border-radius:10px;background:#fff;font:inherit;color:inherit;}
+
+/* Atendimentos e Painel: Compareceu/Faltou como ações discretas, sem parecer status */
+.acao-presenca{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;font-size:12.5px;font-weight:500;line-height:1.4;
+  color:var(--texto-secundario);background:#fff;border:1px solid var(--borda);border-radius:7px;cursor:pointer;white-space:nowrap;
+  transition:border-color .15s, color .15s, background-color .15s;}
+.acao-presenca span{font-size:11px;opacity:.75;}
+.acao-presenca:hover{border-color:var(--primaria);color:var(--primaria);background:var(--lilas-claro);}
+.acao-presenca.falta:hover{border-color:#c24b4b;color:#a83b3b;background:#fbeaea;}
+.atend-acoes .btn-text{font-size:13px;}
+@media (hover:hover){
+  .tabela-painel .hora-grupo:not(.tabela-cabecalho) .hora-linha:hover .acao-presenca{background:#fff;border-color:#fff;color:var(--primaria);}
+}
+@media (max-width:640px){ .acao-presenca{padding:6px 11px;font-size:13px;} }
+
+/* Coluna Evolução: status e Editar, ou Registrar evolução */
+.atend-evolucao{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+.atend-evolucao .btn-text{font-size:13px;padding:2px 0;}
+.atend-card .atend-linha > .atend-evolucao, .tabela-painel .hora-linha > .atend-evolucao{display:flex;}

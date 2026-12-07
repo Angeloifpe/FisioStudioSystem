@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { config } from '../config';
 import { query, queryOne, transacao } from '../db';
 import { ErroHttp, naoEncontrado } from '../erros';
+import { manterAgendaAberta } from '../agenda';
 import { autenticar, somente, usuarioDe } from '../middlewares/auth';
 
 /**
@@ -118,17 +119,39 @@ pilatesRoutes.put('/fixos/:id', somente('ADMIN'), async (req, res) => {
 const nomesDias = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
 
-/** Grade semanal das aulas de pilates (nesses horários não se marca fisioterapia). */
+/**
+ * Grade semanal: cada horário com o tipo de atendimento (pilates, avaliação ou
+ * fisioterapia). "aulas" traz todos os tipos; as turmas de pilates dizem se aceitam
+ * remarcação e aula experimental.
+ */
 pilatesRoutes.get('/grade', async (_req, res) => {
-  const aulas = await query<{ dia_semana: number; inicio: string; fim: string; capacidade: number; aceita_remarcacao: boolean }>(
-    `SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim, capacidade, aceita_remarcacao
+  await manterAgendaAberta();
+  const aulas = await query<{ dia_semana: number; inicio: string; fim: string; capacidade: number; aceita_remarcacao: boolean; tipo: string; aceita_experimental: boolean }>(
+    `SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim, capacidade, aceita_remarcacao, tipo, aceita_experimental
        FROM pilates_grade ORDER BY dia_semana, inicio`,
   );
   res.json([1, 2, 3, 4, 5].map((dia) => ({
     dia_semana: dia,
     dia: nomesDias[dia],
-    aulas: aulas.filter((a) => a.dia_semana === dia).map(({ inicio, fim, capacidade, aceita_remarcacao }) => ({ inicio, fim, capacidade, aceita_remarcacao })),
+    aulas: aulas.filter((a) => a.dia_semana === dia).map(({ inicio, fim, capacidade, aceita_remarcacao, tipo, aceita_experimental }) => ({ inicio, fim, capacidade, aceita_remarcacao, tipo, aceita_experimental })),
   })));
+});
+
+/** Cliente escolhe se a turma de pilates recebe aula experimental. */
+pilatesRoutes.patch('/grade/experimental', somente('ADMIN'), async (req, res) => {
+  const dados = z.object({
+    dia_semana: z.number().int().min(1).max(5),
+    inicio: hora,
+    aceita: z.boolean(),
+  }).parse(req.body);
+  const r = await queryOne(
+    `UPDATE pilates_grade SET aceita_experimental = $3
+      WHERE dia_semana = $1 AND inicio = $2::time AND tipo = 'PILATES'
+      RETURNING dia_semana, to_char(inicio, 'HH24:MI') AS inicio, aceita_experimental`,
+    [dados.dia_semana, dados.inicio, dados.aceita],
+  );
+  if (!r) throw naoEncontrado('Turma de pilates da grade');
+  res.json(r);
 });
 
 /** Cliente escolhe se a turma (dia + horário da grade) aceita alunos remarcados. */
@@ -200,42 +223,60 @@ pilatesRoutes.put('/grade', somente('ADMIN'), async (req, res) => {
     fim: hora,
     capacidade: z.number().int().min(1).max(8, 'Máximo de 8 alunos por turma').optional(),
     aceita_remarcacao: z.boolean().optional(),
+    tipo: z.enum(['PILATES', 'AVALIACAO', 'FISIOTERAPIA']).default('PILATES'),
+    aceita_experimental: z.boolean().optional(),
   }).refine((a) => a.fim > a.inicio, { message: 'O fim precisa ser depois do início', path: ['fim'] }))
     .min(1, 'Informe pelo menos uma aula').max(60).parse(req.body);
 
   for (const dia of new Set(aulas.map((a) => a.dia_semana))) {
     const doDia = aulas.filter((a) => a.dia_semana === dia).sort((a, b) => a.inicio.localeCompare(b.inicio));
     for (let i = 1; i < doDia.length; i++) {
-      if (doDia[i].inicio < doDia[i - 1].fim) throw new ErroHttp(400, `Aulas sobrepostas na ${nomesDias[dia]}`);
+      if (doDia[i].inicio < doDia[i - 1].fim) throw new ErroHttp(400, `Horários sobrepostos na ${nomesDias[dia]}`);
     }
   }
 
   const removidas = await transacao(async (c) => {
     // Turmas que já existiam mantêm a escolha de aceitar remarcação (se não vier outra)
-    const antes = new Map((await c.query(`SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, aceita_remarcacao FROM pilates_grade`)).rows
-      .map((g) => [`${g.dia_semana}|${g.inicio}`, g.aceita_remarcacao as boolean]));
+    const antigas = (await c.query(`SELECT dia_semana, to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim, tipo, aceita_remarcacao, aceita_experimental FROM pilates_grade`)).rows;
+    const antes = new Map(antigas.map((g) => [`${g.dia_semana}|${g.inicio}`, g]));
     await c.query('DELETE FROM pilates_grade');
-    // Sem capacidade informada: a padrão da clínica
+    // Sem capacidade informada: a padrão da clínica (pilates); avaliação e fisioterapia: 1
     await c.query(
-      `INSERT INTO pilates_grade (dia_semana, inicio, fim, capacidade, aceita_remarcacao)
-       SELECT g.dia, g.inicio, g.fim, COALESCE(g.capacidade, (SELECT capacidade_padrao_pilates FROM config_clinica)), g.aceita
-         FROM unnest($1::smallint[], $2::time[], $3::time[], $4::smallint[], $5::boolean[]) AS g(dia, inicio, fim, capacidade, aceita)`,
+      `INSERT INTO pilates_grade (dia_semana, inicio, fim, capacidade, aceita_remarcacao, tipo, aceita_experimental)
+       SELECT g.dia, g.inicio, g.fim,
+              CASE WHEN g.tipo = 'PILATES' THEN COALESCE(g.capacidade, (SELECT capacidade_padrao_pilates FROM config_clinica)) ELSE 1 END,
+              g.aceita, g.tipo, g.experimental
+         FROM unnest($1::smallint[], $2::time[], $3::time[], $4::smallint[], $5::boolean[], $6::modalidade[], $7::boolean[])
+              AS g(dia, inicio, fim, capacidade, aceita, tipo, experimental)`,
       [aulas.map((a) => a.dia_semana), aulas.map((a) => a.inicio), aulas.map((a) => a.fim),
         aulas.map((a) => a.capacidade ?? null),
-        aulas.map((a) => a.aceita_remarcacao ?? antes.get(`${a.dia_semana}|${a.inicio}`) ?? true)],
+        aulas.map((a) => a.aceita_remarcacao ?? antes.get(`${a.dia_semana}|${a.inicio}`)?.aceita_remarcacao ?? true),
+        aulas.map((a) => a.tipo),
+        aulas.map((a) => a.aceita_experimental ?? antes.get(`${a.dia_semana}|${a.inicio}`)?.aceita_experimental ?? true)],
     );
+    // Horários de avaliação/fisioterapia que saíram da grade: as aberturas futuras vazias saem da agenda
+    const saiu = antigas.filter((g) => g.tipo !== 'PILATES' && !aulas.some((a) => a.dia_semana === g.dia_semana && a.inicio === g.inicio && a.tipo === g.tipo));
+    for (const g of saiu) {
+      await c.query(
+        `DELETE FROM horarios h
+          WHERE h.modalidade = $1::modalidade AND h.inicio > now() AND NOT h.sob_demanda AND NOT h.excecao_funcionamento
+            AND fn_dia_semana(h.inicio) = $2 AND fn_hora_local(h.inicio) = $3::time AND fn_hora_local(h.fim) = $4::time
+            AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = h.id)`,
+        [g.tipo, g.dia_semana, g.inicio, g.fim],
+      );
+    }
     // Aulas futuras que saíram da grade e não têm nenhum agendamento: saem da agenda.
     // As que têm alunos continuam (a clínica decide pela Agenda).
     const r = await c.query(
       `DELETE FROM horarios h
         WHERE h.modalidade = 'PILATES' AND h.inicio > now()
           AND NOT EXISTS (SELECT 1 FROM pilates_grade g
-                           WHERE g.dia_semana = fn_dia_semana(h.inicio) AND g.inicio = fn_hora_local(h.inicio))
+                           WHERE g.tipo = 'PILATES' AND g.dia_semana = fn_dia_semana(h.inicio) AND g.inicio = fn_hora_local(h.inicio))
           AND NOT EXISTS (SELECT 1 FROM agendamentos a WHERE a.horario_id = h.id)`,
     );
     return r.rowCount ?? 0;
   });
-  res.json({ mensagem: 'Grade de pilates atualizada', aulas, aulas_vazias_removidas: removidas });
+  res.json({ mensagem: 'Grade atualizada', aulas, aulas_vazias_removidas: removidas });
 });
 
 /**
@@ -247,7 +288,8 @@ pilatesRoutes.post('/grade/abrir-horario', somente('ADMIN'), async (req, res) =>
   const { dia_semana, inicio } = z.object({ dia_semana: z.number().int().min(1).max(5), inicio: hora }).parse(req.body);
   const r = await queryOne<{ n: number; ate: string }>(
     `WITH lim AS (
-       SELECT LEAST(COALESCE(max((h.inicio AT TIME ZONE $3)::date), current_date + 60), current_date + 120) AS ate
+       SELECT LEAST(GREATEST(COALESCE((SELECT agenda_aberta_ate FROM config_clinica), current_date + 60),
+                             COALESCE(max((h.inicio AT TIME ZONE $3)::date), current_date)), current_date + 120) AS ate
          FROM horarios h WHERE h.modalidade = 'PILATES' AND h.inicio > now()
      )
      SELECT fn_abrir_aulas_pilates_horario($1::smallint, $2::time, current_date, lim.ate) AS n, lim.ate::text AS ate FROM lim`,
