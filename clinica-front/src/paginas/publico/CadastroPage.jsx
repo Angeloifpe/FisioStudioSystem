@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "../../componentes/Icon";
 import { Button, Decor, ErroBox, Field } from "../../componentes/basicos";
 import { useApp } from "../../componentes/contexto";
 import { POST } from "../../servicos/api";
 import { chaveDia, deChave, hoje } from "../../utils/datas";
 
-// ---------- Cadastro (POST /auth/cadastro) ----------
+const formatarTelefone = (t) => {
+  const d = t.replace(/\D/g, "");
+  return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : t;
+};
+
+// ---------- Cadastro (POST /auth/whatsapp/codigo e POST /auth/cadastro) ----------
+// 1) dados  2) código de 6 dígitos enviado para o WhatsApp (se a confirmação estiver ligada)
 export function CadastroPage() {
   const { entrar, abrirLogin } = useApp();
   const [f, setF] = useState({ nome_completo: "", data_nascimento: "", telefone: "", cpf: "", email: "", endereco: "", senha: "", confirma: "" });
@@ -15,6 +21,15 @@ export function CadastroPage() {
   const [erros, setErros] = useState({});
   const [erroApi, setErroApi] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const [etapa, setEtapa] = useState("dados");
+  const [codigo, setCodigo] = useState("");
+  const [reenviarEm, setReenviarEm] = useState(0);
+
+  useEffect(() => {
+    if (reenviarEm <= 0) return undefined;
+    const t = setTimeout(() => setReenviarEm((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [reenviarEm]);
   const up = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   function validar() {
@@ -33,23 +48,59 @@ export function CadastroPage() {
     return Object.keys(e).length === 0;
   }
 
+  // Pede o código; com a confirmação desligada na API, cria a conta direto.
+  async function pedirCodigo() {
+    try {
+      const r = await POST("/auth/whatsapp/codigo", { telefone: f.telefone.replace(/\D/g, "") });
+      if (!r.verificacao) { await criarConta(); return; }
+      setCodigo("");
+      setReenviarEm(r.reenviar_em_segundos || 60);
+      setEtapa("codigo");
+    } catch (x) {
+      if (x.status === 429 && /Espere (\d+)/.test(x.message)) setReenviarEm(Number(x.message.match(/Espere (\d+)/)[1]));
+      setErroApi(x);
+    }
+  }
+
+  async function criarConta(codigoWhatsapp) {
+    const r = await POST("/auth/cadastro", {
+      nome_completo: f.nome_completo.trim(),
+      data_nascimento: f.data_nascimento,
+      telefone: f.telefone.replace(/\D/g, ""),
+      cpf: f.cpf.replace(/\D/g, ""),
+      email: f.email.trim(),
+      endereco: f.endereco.trim() || undefined,
+      senha: f.senha,
+      codigo_whatsapp: codigoWhatsapp,
+    });
+    await entrar(r.token, "#/paciente/queixa?proximo=avaliacao");
+  }
+
   async function enviar(ev) {
     ev.preventDefault();
     setErroApi(null);
-    if (!validar()) return;
+    if (etapa === "dados") {
+      if (!validar()) return;
+      setEnviando(true);
+      try { await pedirCodigo(); } catch (x) { setErroApi(x); } finally { setEnviando(false); }
+      return;
+    }
+    if (!/^\d{6}$/.test(codigo)) { setErros({ codigo: "Digite os 6 dígitos do código." }); return; }
+    setErros({});
     setEnviando(true);
-    try {
-      const r = await POST("/auth/cadastro", {
-        nome_completo: f.nome_completo.trim(),
-        data_nascimento: f.data_nascimento,
-        telefone: f.telefone.replace(/\D/g, ""),
-        cpf: f.cpf.replace(/\D/g, ""),
-        email: f.email.trim(),
-        endereco: f.endereco.trim() || undefined,
-        senha: f.senha,
-      });
-      await entrar(r.token, "#/paciente/queixa?proximo=avaliacao");
-    } catch (x) { setErroApi(x); } finally { setEnviando(false); }
+    try { await criarConta(codigo); } catch (x) { setErroApi(x); } finally { setEnviando(false); }
+  }
+
+  async function reenviar() {
+    setErroApi(null);
+    setEnviando(true);
+    try { await pedirCodigo(); } finally { setEnviando(false); }
+  }
+
+  function voltarAosDados() {
+    setErroApi(null);
+    setErros({});
+    setEtapa("dados");
   }
 
   return (
@@ -69,9 +120,29 @@ export function CadastroPage() {
       </div>
       <div className="split-main">
         <form className="card form-auth" style={{ maxWidth: 640, width: "100%" }} onSubmit={enviar} noValidate>
+          {etapa === "codigo" ? (<>
+          <div>
+            <h2 style={{ fontSize: 30 }}>Confirme seu WhatsApp</h2>
+            <p className="muted" style={{ marginTop: 4 }}>
+              Enviamos um código de 6 dígitos para o WhatsApp <strong>{formatarTelefone(f.telefone)}</strong>. Ele vale por 10 minutos.
+            </p>
+          </div>
+          <Field label="Código" required error={erros.codigo}>
+            <input className="input-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" autoFocus
+              value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          </Field>
+          <ErroBox erro={erroApi} />
+          <div className="form-actions">
+            <Button type="submit" size="lg" carregando={enviando}>Confirmar e criar conta</Button>
+            <button type="button" className="btn-text" style={{ alignSelf: "center" }} disabled={reenviarEm > 0 || enviando} onClick={reenviar}>
+              {reenviarEm > 0 ? `Reenviar código em ${reenviarEm}s` : "Reenviar código"}
+            </button>
+            <button type="button" className="btn-text" style={{ alignSelf: "center" }} onClick={voltarAosDados}>Corrigir meus dados</button>
+          </div>
+          </>) : (<>
           <div>
             <h2 style={{ fontSize: 30 }}>Criar minha conta</h2>
-            <p className="muted" style={{ marginTop: 4 }}>Preencha seus dados para começar.</p>
+            <p className="muted" style={{ marginTop: 4 }}>Preencha seus dados para começar. Vamos confirmar seu WhatsApp com um código.</p>
           </div>
           <Field label="Nome completo" required error={erros.nome_completo}>
             <input autoComplete="name" placeholder="Maria da Silva" value={f.nome_completo} onChange={up("nome_completo")} />
@@ -116,9 +187,10 @@ export function CadastroPage() {
           {erros.aceite && <span className="error-msg">{erros.aceite}</span>}
           <ErroBox erro={erroApi} />
           <div className="form-actions">
-            <Button type="submit" size="lg" carregando={enviando}>Criar minha conta</Button>
+            <Button type="submit" size="lg" carregando={enviando}>Continuar</Button>
             <button type="button" className="btn-text" style={{ alignSelf: "center" }} onClick={abrirLogin}>Já tenho conta · Entrar</button>
           </div>
+          </>)}
         </form>
       </div>
     </div>
