@@ -88,6 +88,43 @@ npm run criar-admin -- email@daclinica.com.br UmaSenhaForte
 Remove-Item Env:DATABASE_URL
 ```
 
+## Confirmação do WhatsApp no cadastro
+
+No cadastro, o paciente recebe um código de 6 dígitos no WhatsApp e só cria a conta
+depois de digitá-lo. As mensagens saem pela API oficial do WhatsApp (WhatsApp Cloud API,
+da Meta). Enquanto ela não for configurada, o Worker publicado continua com o cadastro
+sem código, como antes. No PC (`npm run dev`) o código aparece no terminal da API.
+
+1. Em [developers.facebook.com](https://developers.facebook.com), crie um app do tipo
+   **Empresa** e adicione o produto **WhatsApp**. Ligue um número de telefone só para a
+   clínica (um número que não esteja em uso no app do WhatsApp).
+2. No **Gerenciador do WhatsApp**, crie um modelo de mensagem:
+   - categoria **Autenticação**, nome `codigo_confirmacao`, idioma **Português (BR)**;
+   - entrega por **Copiar código**.
+   Espere a Meta aprovar o modelo.
+3. Gere um token permanente: no **Business Manager**, em Usuários do sistema, crie um
+   usuário do sistema, dê acesso ao app e à conta do WhatsApp e gere um token com as
+   permissões `whatsapp_business_messaging` e `whatsapp_business_management`.
+   (O token temporário da tela "Configuração da API" vence em 24 horas.)
+4. Copie o **ID do número de telefone** da tela "Configuração da API" e grave os dois na
+   Cloudflare:
+
+```powershell
+npx wrangler secret put WHATSAPP_TOKEN
+npx wrangler secret put WHATSAPP_PHONE_NUMBER_ID
+```
+
+5. Publique de novo (`npm run cf:deploy`). Com as duas variáveis definidas, o cadastro
+   passa a exigir o código.
+
+Se o modelo tiver outro nome ou idioma, adicione em `vars` no `wrangler.jsonc`:
+`"WHATSAPP_TEMPLATE": "outro_nome"` e `"WHATSAPP_TEMPLATE_IDIOMA": "pt_BR"`. Para desligar
+a confirmação sem apagar os secrets, use `"WHATSAPP_MODO": "desligado"`.
+
+Limites: o código vale 10 minutos e aceita 5 tentativas erradas. Cada telefone pode pedir
+um código por minuto e 5 por hora (20 por hora por IP). Se a Meta recusar o envio, o erro
+aparece nos logs do Worker (`npx wrangler tail`).
+
 ## Atualizar depois
 
 | Mudou | Faça |

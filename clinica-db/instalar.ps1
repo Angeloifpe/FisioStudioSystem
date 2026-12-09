@@ -72,6 +72,9 @@ $bin = Split-Path $psql
 $createdb = Join-Path $bin 'createdb.exe'
 $dropdb = Join-Path $bin 'dropdb.exe'
 
+if (-not $senha -and $env:PGPASSWORD) {
+  $senha = $env:PGPASSWORD  # já informada por outro script (ex.: consertar-banco-local.ps1)
+}
 if (-not $senha) {
   $senha = Ler-Senha 'Senha do usuário postgres'
 }
@@ -89,6 +92,8 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "Conectado ao PostgreSQL $versao" -ForegroundColor Green
 
 # Aplica as atualizações do banco que ainda não foram aplicadas
+# As checagens abaixo não podem ter acento: no Windows o texto chega ao psql na codificação errada,
+# a checagem falha e a atualização é reaplicada. Use '_' no lugar da letra acentuada no LIKE.
 function Aplicar-Atualizacoes {
   $temRemarcacao = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'agendamentos' AND column_name = 'remarcado_de'"
   if ($temRemarcacao -ne '1') {
@@ -162,7 +167,7 @@ function Aplicar-Atualizacoes {
     Write-Host 'Atualização 010 já aplicada.'
   }
 
-  $temPadrao30 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'pacientes' AND column_name = 'duracao_fisioterapia_min' AND column_default = '30'"
+  $temPadrao30 = & $psql @conexao -d clinica -tAc "SELECT 1 WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'pacientes' AND column_name = 'duracao_fisioterapia_min' AND column_default = '30') OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'agendamentos' AND column_name = 'cancelado_fora_do_prazo')"
   if ($temPadrao30 -ne '1') {
     Write-Host 'Aplicando atualização 011_duracao_fisio_padrao_30.sql (sessão de fisioterapia padrão de 30 min)...'
     Executar 'atualização 011' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '011_duracao_fisio_padrao_30.sql') }
@@ -180,7 +185,7 @@ function Aplicar-Atualizacoes {
     Write-Host 'Atualização 012 já aplicada.'
   }
 
-  $temAvisoQualquerHora = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_avisar_falta_pilates' AND prosrc LIKE '%já terminou%'"
+  $temAvisoQualquerHora = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_avisar_falta_pilates' AND prosrc LIKE '%j_ terminou%'"
   if ($temAvisoQualquerHora -ne '1') {
     Write-Host 'Aplicando atualização 013_cancelar_a_qualquer_hora.sql (aviso de falta a qualquer hora)...'
     Executar 'atualização 013' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '013_cancelar_a_qualquer_hora.sql') }
@@ -198,7 +203,7 @@ function Aplicar-Atualizacoes {
     Write-Host 'Atualização 014 já aplicada.'
   }
 
-  $temAvaliacoesSeparadas = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_valida_agendamento' AND prosrc LIKE '%avaliação pendente de %'"
+  $temAvaliacoesSeparadas = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_valida_agendamento' AND prosrc LIKE '%avalia__o pendente de %'"
   if ($temAvaliacoesSeparadas -ne '1') {
     Write-Host 'Aplicando atualização 015_avaliacoes_separadas.sql (uma avaliação por modalidade)...'
     Executar 'atualização 015' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '015_avaliacoes_separadas.sql') }
@@ -216,7 +221,7 @@ function Aplicar-Atualizacoes {
     Write-Host 'Atualização 016 já aplicada.'
   }
 
-  $temFeriadoSemRemarcacao = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_fechar_dia' AND prosrc LIKE '%sem liberar remarcação%'"
+  $temFeriadoSemRemarcacao = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_fechar_dia' AND prosrc LIKE '%sem liberar remarca__o%'"
   if ($temFeriadoSemRemarcacao -ne '1') {
     Write-Host 'Aplicando atualização 017_feriado_sem_remarcacao.sql (feriado não dá remarcação)...'
     Executar 'atualização 017' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '017_feriado_sem_remarcacao.sql') }
@@ -225,7 +230,7 @@ function Aplicar-Atualizacoes {
     Write-Host 'Atualização 017 já aplicada.'
   }
 
-  $temReposicaoNoPrazo = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_avisar_falta_pilates' AND prosrc LIKE '%a reposição é gasta%'"
+  $temReposicaoNoPrazo = & $psql @conexao -d clinica -tAc "SELECT 1 WHERE EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'fn_avisar_falta_pilates' AND prosrc LIKE '%a reposi__o __ gasta%') OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'agendamentos' AND column_name = 'cancelado_fora_do_prazo')"
   if ($temReposicaoNoPrazo -ne '1') {
     Write-Host 'Aplicando atualização 018_reposicao_cancelada_no_prazo.sql (cancelar a reposição também segue os 30 minutos)...'
     Executar 'atualização 018' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '018_reposicao_cancelada_no_prazo.sql') }
@@ -279,7 +284,7 @@ function Aplicar-Atualizacoes {
     Write-Host 'Atualização 023 já aplicada.'
   }
 
-  $tem024 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_fixar_pilates' AND prosrc LIKE '%4 horários fixos%'"
+  $tem024 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM pg_proc WHERE proname = 'fn_fixar_pilates' AND prosrc LIKE '%4 hor_rios fixos%'"
   if ($tem024 -ne '1') {
     Write-Host 'Aplicando atualização 024_pilates_ate_4_aulas.sql (até 4 aulas de pilates por semana)...'
     Executar 'atualização 024' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '024_pilates_ate_4_aulas.sql') }
@@ -385,6 +390,15 @@ function Aplicar-Atualizacoes {
   }
   else {
     Write-Host 'Atualização 035 já aplicada.'
+  }
+
+  $tem036 = & $psql @conexao -d clinica -tAc "SELECT 1 FROM information_schema.tables WHERE table_name = 'codigos_whatsapp'"
+  if ($tem036 -ne '1') {
+    Write-Host 'Aplicando atualização 036_confirmar_whatsapp_no_cadastro.sql (código no WhatsApp para confirmar o telefone no cadastro)...'
+    Executar 'atualização 036' { & $psql @conexao -d clinica -P pager=off -v ON_ERROR_STOP=1 -q -f (Join-Path $pasta '036_confirmar_whatsapp_no_cadastro.sql') }
+  }
+  else {
+    Write-Host 'Atualização 036 já aplicada.'
   }
 }
 

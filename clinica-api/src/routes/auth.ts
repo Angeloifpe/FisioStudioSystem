@@ -4,6 +4,10 @@ import { queryOne, transacao } from '../db';
 import { ErroHttp } from '../erros';
 import { autenticar, gerarToken, pacienteDe, somente, usuarioDe } from '../middlewares/auth';
 import { conferirSenha, gerarHashSenha, precisaRefazer } from '../senha';
+import {
+  ENVIOS_POR_HORA_IP, ENVIOS_POR_HORA_TELEFONE, ESPERA_REENVIO_SEGUNDOS, TENTATIVAS_MAXIMAS, VALIDADE_MINUTOS,
+  codigoConfere, enviarCodigo, gerarCodigo, hashCodigo, modoWhatsApp, normalizarTelefone,
+} from '../whatsapp';
 
 export const authRoutes = Router();
 
@@ -15,22 +19,113 @@ const cadastroSchema = z.object({
   data_nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o formato AAAA-MM-DD'),
   telefone: z.string().trim().min(8).max(20),
   endereco: z.string().trim().max(255).optional(),
+  codigo_whatsapp: z.string().trim().regex(/^\d{6}$/, 'O código tem 6 dígitos').optional(),
 });
+
+/**
+ * Envia o código de confirmação para o WhatsApp informado no cadastro.
+ * Com o WhatsApp desligado responde { verificacao: false } e o cadastro segue sem código.
+ */
+authRoutes.post('/whatsapp/codigo', async (req, res) => {
+  if (modoWhatsApp() === 'desligado') {
+    res.json({ verificacao: false });
+    return;
+  }
+  const { telefone } = z.object({ telefone: z.string().trim().min(8).max(20) }).parse(req.body);
+  const numero = normalizarTelefone(telefone);
+  const ip = req.get('cf-connecting-ip') ?? req.ip ?? null;
+
+  const uso = await queryOne(
+    `SELECT count(*) FILTER (WHERE telefone = $1)                     AS por_telefone,
+            count(*) FILTER (WHERE ip = $2)                           AS por_ip,
+            EXTRACT(EPOCH FROM now() - max(criado_em) FILTER (WHERE telefone = $1))::int AS desde_ultimo
+       FROM codigos_whatsapp
+      WHERE criado_em > now() - interval '1 hour'`,
+    [numero, ip],
+  );
+  if (uso.desde_ultimo !== null && uso.desde_ultimo < ESPERA_REENVIO_SEGUNDOS) {
+    const faltam = ESPERA_REENVIO_SEGUNDOS - uso.desde_ultimo;
+    res.status(429).json({ erro: `Espere ${faltam} segundos para pedir outro código.`, aguardar_segundos: faltam });
+    return;
+  }
+  if (uso.por_telefone >= ENVIOS_POR_HORA_TELEFONE || uso.por_ip >= ENVIOS_POR_HORA_IP) {
+    throw new ErroHttp(429, 'Muitos códigos pedidos. Tente de novo daqui a uma hora.');
+  }
+
+  await queryOne(`DELETE FROM codigos_whatsapp WHERE criado_em < now() - interval '1 day'`);
+  const codigo = gerarCodigo();
+  const registro = await queryOne(
+    `INSERT INTO codigos_whatsapp (telefone, codigo_hash, ip, expira_em)
+     VALUES ($1, $2, $3, now() + make_interval(mins => $4)) RETURNING id`,
+    [numero, hashCodigo(numero, codigo), ip, VALIDADE_MINUTOS],
+  );
+  try {
+    await enviarCodigo(numero, codigo);
+  } catch (erro) {
+    // Não enviou: o pedido não conta para os limites
+    await queryOne('DELETE FROM codigos_whatsapp WHERE id = $1', [registro.id]);
+    throw erro;
+  }
+
+  res.json({ verificacao: true, validade_minutos: VALIDADE_MINUTOS, reenviar_em_segundos: ESPERA_REENVIO_SEGUNDOS });
+});
+
+/**
+ * Confere o código do WhatsApp do cadastro. Erro conta tentativa (fora da transação
+ * do cadastro, para não ser desfeito). Devolve o id do código, que o cadastro marca
+ * como usado na própria transação: se o cadastro falhar (e-mail repetido, por
+ * exemplo), o código continua valendo.
+ */
+async function conferirCodigoDoCadastro(telefone: string, codigo: string | undefined): Promise<number> {
+  if (!codigo) throw new ErroHttp(400, 'Digite o código que enviamos para o seu WhatsApp');
+  const numero = normalizarTelefone(telefone);
+  const ultimo = await queryOne(
+    `SELECT id, codigo_hash, tentativas, usado_em, expira_em <= now() AS expirado
+       FROM codigos_whatsapp WHERE telefone = $1
+      ORDER BY criado_em DESC, id DESC LIMIT 1`,
+    [numero],
+  );
+  if (!ultimo) throw new ErroHttp(400, 'Peça o código pelo WhatsApp antes de criar a conta');
+  if (ultimo.usado_em) throw new ErroHttp(400, 'Este código já foi usado. Peça um novo.');
+  if (ultimo.expirado) throw new ErroHttp(400, 'Este código expirou. Peça um novo.');
+  if (ultimo.tentativas >= TENTATIVAS_MAXIMAS) throw new ErroHttp(400, 'Muitas tentativas erradas. Peça um novo código.');
+
+  if (!codigoConfere(numero, codigo, ultimo.codigo_hash)) {
+    const r = await queryOne(
+      'UPDATE codigos_whatsapp SET tentativas = tentativas + 1 WHERE id = $1 RETURNING tentativas',
+      [ultimo.id],
+    );
+    const restantes = TENTATIVAS_MAXIMAS - (r?.tentativas ?? TENTATIVAS_MAXIMAS);
+    throw new ErroHttp(400, restantes > 0
+      ? `Código incorreto. Você ainda pode tentar ${restantes} ${restantes === 1 ? 'vez' : 'vezes'}.`
+      : 'Código incorreto. Peça um novo código.');
+  }
+  return Number(ultimo.id);
+}
 
 /** Pré-cadastro do paciente: entra como AGUARDANDO_AVALIACAO, sem aprovação. */
 authRoutes.post('/cadastro', async (req, res) => {
   const dados = cadastroSchema.parse(req.body);
+  const confirmarWhatsApp = modoWhatsApp() !== 'desligado';
+  const codigoId = confirmarWhatsApp ? await conferirCodigoDoCadastro(dados.telefone, dados.codigo_whatsapp) : null;
   const senhaHash = await gerarHashSenha(dados.senha);
 
   const { usuarioId, pacienteId } = await transacao(async (c) => {
+    if (codigoId !== null) {
+      const usado = await c.query(
+        'UPDATE codigos_whatsapp SET usado_em = now() WHERE id = $1 AND usado_em IS NULL RETURNING id',
+        [codigoId],
+      );
+      if (usado.rowCount === 0) throw new ErroHttp(400, 'Este código já foi usado. Peça um novo.');
+    }
     const u = await c.query(
       `INSERT INTO usuarios (email, senha_hash, papel) VALUES ($1, $2, 'PACIENTE') RETURNING id`,
       [dados.email, senhaHash],
     );
     const p = await c.query(
-      `INSERT INTO pacientes (usuario_id, nome_completo, cpf, data_nascimento, telefone, endereco)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [u.rows[0].id, dados.nome_completo, dados.cpf, dados.data_nascimento, dados.telefone, dados.endereco ?? null],
+      `INSERT INTO pacientes (usuario_id, nome_completo, cpf, data_nascimento, telefone, endereco, telefone_verificado_em)
+       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() END) RETURNING id`,
+      [u.rows[0].id, dados.nome_completo, dados.cpf, dados.data_nascimento, dados.telefone, dados.endereco ?? null, codigoId !== null],
     );
     // Avisa a cliente que chegou um paciente novo
     await c.query(`SELECT fn_notificar_paciente('CADASTRO_NOVO', $1)`, [p.rows[0].id]);

@@ -278,3 +278,6 @@
 
 .btn-danger{background:#c24b4b;border-color:#c24b4b;color:#fff;}
 .btn-danger:hover{background:#a83b3b;}
+
+/* Código de confirmação do WhatsApp (cadastro) */
+.field input.input-codigo { font-size: 26px; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums; }
