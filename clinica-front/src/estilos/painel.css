@@ -245,3 +245,32 @@
 }
 .tabela-painel .hora-linha > .atend-acoes{flex-wrap:wrap;gap:6px 8px;}
 .tabela-painel .atend-acoes .btn-sm:not(.btn-text){padding:6px 14px;}
+
+/* ================= Painel: cards escolhem a tabela de baixo ================= */
+.page-title.sem-titulo{margin-bottom:14px;}
+.page-title.sem-titulo > div:first-child:empty{flex:1;}
+.painel-cards{margin-bottom:16px;}
+.metric-card.metric-link{text-align:left;font:inherit;cursor:pointer;width:100%;}
+button.metric-card{border:1px solid var(--borda);}
+.metric-card.ativo{background:var(--primaria);border-color:var(--primaria);box-shadow:0 14px 26px -16px rgba(75,42,69,.55);}
+.metric-card.ativo :is(.metric-label, .metric-value strong, .metric-value span){color:#fff;}
+.metric-card.ativo .metric-label > span:first-child{box-shadow:0 0 0 2px rgba(255,255,255,.75);}
+.painel-barra{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px;min-height:40px;}
+.painel-barra .painel-ocultar{align-items:center;margin-left:auto;}
+.painel-barra .painel-nota{font-size:14px;}
+.painel-barra .tabs-sub{margin:0;}
+.painel-barra .tabs-sub + .painel-nota{margin-left:auto;}
+@media (max-width:640px){
+  .painel-barra .painel-ocultar{margin-left:0;}
+  .painel-barra .painel-agendar, .painel-barra .painel-agendar .btn{width:100%;}
+  .painel-barra .tabs-sub + .painel-nota{margin-left:0;flex-basis:100%;}
+}
+/* Computador: a tabela usa a altura que sobra abaixo dos cards e rola por dentro */
+@media (min-width:901px){
+  .painel-vista .card.atend-card{max-height:calc(var(--tela-h) - var(--painel-topo, 330px));}
+  .painel-vista .pedidos-tabelas{height:auto;max-height:calc(var(--tela-h) - var(--painel-topo, 330px));}
+  .painel-vista .pedidos-tabelas .pedidos-card{max-height:calc(var(--tela-h) - var(--painel-topo, 330px));}
+  .painel-vista .painel-primeiros .card.pacientes-card{max-height:calc(var(--tela-h) - var(--painel-topo, 330px));}
+  :where(.alt-1000) .painel-vista{--painel-topo:300px;}
+}
+.painel-vista .pedidos-tabelas{grid-template-columns:minmax(0,1fr)!important;}

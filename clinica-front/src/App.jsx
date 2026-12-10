@@ -4,13 +4,11 @@ import { Redirecionar } from "./componentes/Redirecionar";
 
 import { AppCtx, ir, useApp } from "./componentes/contexto";
 import { AdminAgendaPage } from "./paginas/admin/AgendaPage";
-import { AdminAtendimentosPage } from "./paginas/admin/AtendimentosPage";
 import { AdminDocumentosPage } from "./paginas/admin/DocumentosPage";
 import { AdminEvolucaoPage } from "./paginas/admin/EvolucaoPage";
 import { AdminPacienteDetalhePage } from "./paginas/admin/PacienteDetalhePage";
 import { AdminPacientesPage } from "./paginas/admin/PacientesPage";
 import { AdminPainelPage } from "./paginas/admin/PainelPage";
-import { AdminPedidosPage } from "./paginas/admin/PedidosPage";
 import { ContaPage } from "./paginas/conta/ContaPage";
 import { TrocarSenhaObrigatoriaPage } from "./paginas/conta/TrocarSenhaObrigatoriaPage";
 import { AvaliacaoPage } from "./paginas/paciente/AvaliacaoPage";
@@ -109,9 +107,10 @@ export function App() {
     else pagina = <NaoEncontrada />;
   } else if (p0 === "admin") {
     if (me.papel !== "ADMIN") pagina = <Redirecionar para="#/paciente" />;
-    else if (!p1) pagina = <AdminPainelPage />;
-    else if (p1 === "atendimentos") pagina = <AdminAtendimentosPage query={rota.query} />;
-    else if (p1 === "pedidos") pagina = <AdminPedidosPage />;
+    else if (!p1) pagina = <AdminPainelPage query={rota.query} />;
+    // Atendimentos e Pedidos agora ficam no Painel (os cards escolhem a tabela)
+    else if (p1 === "atendimentos") pagina = <Redirecionar para={`#/admin?ver=atendimentos${rota.query.data ? `&data=${rota.query.data}` : ""}`} />;
+    else if (p1 === "pedidos") pagina = <Redirecionar para="#/admin?ver=cancelamentos" />;
     else if (p1 === "pacientes" && p2) pagina = <AdminPacienteDetalhePage id={p2} />;
     else if (p1 === "pacientes") pagina = <AdminPacientesPage query={rota.query} />;
     else if (p1 === "agenda") pagina = <AdminAgendaPage query={rota.query} />;

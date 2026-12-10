@@ -36,8 +36,8 @@ export function AdminAgendaPage({ query }) {
   const dias = [0, 1, 2, 3, 4].map((i) => addDias(seg, i));
   return (
     <AdminShell ativa="agenda">
-      <div className="page-title">
-        <div><h1>Agenda</h1><p className="page-desc">Horários e vagas da semana. Ajuste funcionamento e feriados, bloqueie vagas ou cancele um dia.</p><p>Semana de {fmtDataBR(semanaK)} a {fmtDataBR(chaveDia(addDias(seg, 4)))}</p></div>
+      <div className="page-title sem-titulo">
+        <div />
         <div className="actions">
           <Button variant="outline" size="sm" onClick={() => setModal("funcionamento")}>Funcionamento</Button>
           <Button variant="outline" size="sm" onClick={() => setModal("feriados")}>Feriados</Button>
@@ -78,7 +78,7 @@ export function AdminAgendaPage({ query }) {
                           {cancelamentoDia
                             ? <button className="btn-text dia-desfazer" onClick={() => setModal({ desfazer: cancelamentoDia })}>Desfazer cancelamento</button>
                             : hs.length > 0 && <button className="btn-text dia-cancelar" onClick={() => setModal({ cancelarDia: k })}>Cancelar o dia</button>}
-                          <button className="btn-text" onClick={() => ir(`#/admin/atendimentos?data=${k}`)}>Ver atendimentos</button>
+                          <button className="btn-text" onClick={() => ir(`#/admin?ver=atendimentos&data=${k}`)}>Ver atendimentos</button>
                         </span>
                       </td>
                     </tr>

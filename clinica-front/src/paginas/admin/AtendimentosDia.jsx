@@ -1,23 +1,23 @@
 import { useState } from "react";
 import { SeletorDia } from "../../componentes/agendamento";
 import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/basicos";
-import { ir } from "../../componentes/contexto";
 import { useCarregar } from "../../hooks/useCarregar";
-import { AdminShell } from "./AdminShell";
-
 import { AgendarPeloAdminModal } from "./modais/agendamento";
 import { StatusAtendimento, useAcoesAtendimento } from "./AcoesAtendimento";
 import { GET, qs } from "../../servicos/api";
-import { PARA, nomeAvaliacao } from "../../utils/constantes";
-import { chaveDia, deChave, ehHoje, fmtDiaLongo, fmtHora } from "../../utils/datas";
+import { nomeAvaliacao } from "../../utils/constantes";
+import { fmtHora } from "../../utils/datas";
 
-export function AdminAtendimentosPage({ query }) {
-  const dia = query.data || chaveDia(new Date());
+/**
+ * Atendimentos de um dia (no Painel): trocar o dia, ocultar cancelados, agendar
+ * manualmente e, em cada linha, presença, evolução e ações.
+ * onMudou: avisa o Painel para atualizar os cards.
+ */
+export function AtendimentosDia({ dia, onMudarDia, onMudou }) {
   const lista = useCarregar(() => GET(`/agendamentos${qs({ data: dia })}`), [dia]);
-  const [modal, setModal] = useState(null); // {tipo, a}
+  const [agendar, setAgendar] = useState(false);
   const [ocultarCancelados, setOcultarCancelados] = useState(true);
-  const mudarDia = (d) => ir(`#/admin/atendimentos?data=${chaveDia(d)}`);
-  const fechar = (r, ok) => { setModal(null); if (ok) lista.recarregar(); };
+  const recarregar = () => { lista.recarregar(); onMudou && onMudou(); };
   const itens = (lista.dados || []).filter((a) => !ocultarCancelados || a.status !== "CANCELADO");
   // Agrupa por horário de início (a lista já vem em ordem de horário)
   const grupos = [];
@@ -29,26 +29,21 @@ export function AdminAtendimentosPage({ query }) {
     g.itens.push(a);
   }
 
-  const { acoes, evolucaoCol, modal: modalEvolucao } = useAcoesAtendimento(lista.recarregar);
+  const { acoes, evolucaoCol, modal: modalEvolucao } = useAcoesAtendimento(recarregar);
 
   // Cor alternada linha a linha, contínua entre os horários
   const ordem = new Map(grupos.flatMap((g) => g.itens).map((a, i) => [a.id, i]));
 
   return (
-    <AdminShell ativa="atendimentos">
-      <div className="page-title">
-        <div><h1>Atendimentos</h1><p className="page-desc">Atendimentos do dia: presença, falta, evolução, agendar, remarcar e cancelar.</p><p>{fmtDiaLongo(deChave(dia))}{ehHoje(deChave(dia)) ? " · hoje" : ""}</p></div>
-        <div className="actions">
-          <Button size="sm" onClick={() => setModal({ tipo: "agendar" })}>Agendar paciente manualmente</Button>
-        </div>
+    <>
+      <div className="painel-barra">
+        <SeletorDia dia={dia} onMudar={onMudarDia} />
+        <label className="checkbox-row painel-ocultar"><input type="checkbox" checked={ocultarCancelados} onChange={(e) => setOcultarCancelados(e.target.checked)} /><span>Ocultar cancelados</span></label>
+        <span className="painel-agendar"><Button size="sm" onClick={() => setAgendar(true)}>Agendar paciente manualmente</Button></span>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <SeletorDia dia={dia} onMudar={mudarDia} />
-        <label className="checkbox-row" style={{ alignItems: "center" }}><input type="checkbox" checked={ocultarCancelados} onChange={(e) => setOcultarCancelados(e.target.checked)} /><span>Ocultar cancelados</span></label>
-      </div>
-      <div className="card atend-card">
+      <div className="card atend-card painel-tabela">
         <ErroBox erro={lista.erro} onTentar={lista.recarregar} />
-        {lista.carregando && <Carregando />}
+        {lista.carregando && !lista.dados && <Carregando />}
         {lista.dados && itens.length === 0 && <Vazio>Nenhum atendimento neste dia.</Vazio>}
         {grupos.length > 0 && (
           <div className="atend-tabela">
@@ -64,10 +59,9 @@ export function AdminAtendimentosPage({ query }) {
           </div>
         )}
       </div>
-
       {modalEvolucao}
-      {modal?.tipo === "agendar" && <AgendarPeloAdminModal diaInicial={dia} onClose={fechar} />}
-    </AdminShell>
+      {agendar && <AgendarPeloAdminModal diaInicial={dia} onClose={(r, ok) => { setAgendar(false); if (ok) recarregar(); }} />}
+    </>
   );
 }
 

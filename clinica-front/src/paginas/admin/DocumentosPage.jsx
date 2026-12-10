@@ -164,7 +164,7 @@ export function AdminDocumentosPage({ query }) {
       ) : (
         <>
           <div className="page-title doc-titulo">
-            <div><h1>Documentos</h1><p className="page-desc">Gere evolução, contratos e termos do paciente em PDF. O Histórico guarda os já feitos.</p></div>
+            <div />
             <div className="actions">
               <button type="button" className="btn btn-primary btn-sm doc-btn-previa" onClick={() => { setPreviaMobile(true); window.scrollTo(0, 0); }}>Pré-visualizar</button>
               <a className="btn btn-outline btn-sm" href={pid ? `#/admin/evolucao?paciente=${pid}` : "#/admin/evolucao"}>Histórico</a>

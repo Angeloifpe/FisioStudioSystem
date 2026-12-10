@@ -30,7 +30,7 @@ export function AdminPacientesPage({ query }) {
   const [criado, setCriado] = useState(null);
   return (
     <AdminShell ativa="pacientes">
-      <div className="page-title"><div><h1>Pacientes</h1><p className="page-desc">Busque, filtre e cadastre pacientes. Na ficha, matricule e veja o histórico.</p><p>{total != null ? `${total} paciente${total === 1 ? "" : "s"}` : " "}</p></div><div className="actions"><Button size="sm" onClick={() => setNovo(true)}>Novo paciente</Button></div></div>
+      <div className="page-title sem-titulo"><div /><div className="actions"><Button size="sm" onClick={() => setNovo(true)}>Novo paciente</Button></div></div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div className="input-wrap" style={{ flex: 1, minWidth: 240, maxWidth: 420 }}><Icon.Search /><input style={{ border: "none", outline: "none", flex: 1, marginLeft: 8, fontSize: 14 }} placeholder="Buscar por nome ou CPF..." value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
         <select className="select-inline" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
@@ -72,7 +72,7 @@ export function AdminPacientesPage({ query }) {
 }
 
 /** Pacientes com avaliação de fisioterapia ou aula experimental marcada, com o pagamento (pago / não pago). */
-function TabelaPrimeiros({ carregando, lista, experimental }) {
+export function TabelaPrimeiros({ carregando, lista, experimental, onMudou }) {
   const { toast } = useApp();
   const [mudando, setMudando] = useState(null);
   const [naoPago, setNaoPago] = useState(null);
@@ -82,7 +82,7 @@ function TabelaPrimeiros({ carregando, lista, experimental }) {
     try {
       await POST(`/agendamentos/${a.id}/confirmar-pagamento`);
       toast(`${a.nome_completo}: pago. O horário entra em Atendimentos e fica confirmado para o paciente.`);
-      carregando.recarregar();
+      carregando.recarregar(); onMudou && onMudou();
     } catch (x) { toast(x.message, true); } finally { setMudando(null); }
   }
   return (
@@ -114,7 +114,7 @@ function TabelaPrimeiros({ carregando, lista, experimental }) {
           </tbody>
         </table>
       )}
-      <ModalAcao open={!!naoPago} onClose={(r, ok) => { setNaoPago(null); if (ok) carregando.recarregar(); }}
+      <ModalAcao open={!!naoPago} onClose={(r, ok) => { setNaoPago(null); if (ok) { carregando.recarregar(); onMudou && onMudou(); } }}
         title="Marcar como não pago" textoBotao="Cancelar o horário" variante="danger-outline"
         subtitle={naoPago ? `${naoPago.nome_completo} · ${fmtDiaCurto(naoPago.inicio)} às ${fmtHora(naoPago.inicio)}` : ""}
         acao={() => POST(`/agendamentos/${naoPago.id}/cancelar-sem-pagamento`)}
@@ -122,5 +122,16 @@ function TabelaPrimeiros({ carregando, lista, experimental }) {
         <p style={{ fontSize: 14 }}>O horário será <strong>cancelado por não efetuação do pagamento</strong> e a vaga fica livre. O paciente vê o aviso na Home e pode marcar uma nova {experimental ? "aula experimental" : "avaliação de fisioterapia"}.</p>
       </ModalAcao>
     </div>
+  );
+}
+
+/** No Painel: pacientes que marcaram avaliação de fisioterapia ou aula experimental. */
+export function PrimeirosPainel({ experimental, onMudou }) {
+  const primeiros = useCarregar(() => GET(`/agendamentos/primeiros-atendimentos${qs({ tipo: experimental ? "EXPERIMENTAL" : "AVALIACAO_FISIO" })}`), [experimental]);
+  return (
+    <>
+      <div className="painel-barra"><span className="muted painel-nota">{experimental ? "Aulas experimentais marcadas" : "Avaliações de fisioterapia marcadas"}{primeiros.dados ? ` · ${primeiros.dados.length}` : ""}. Confirme o pagamento ou marque como não pago.</span></div>
+      <div className="painel-tabela painel-primeiros"><TabelaPrimeiros carregando={primeiros} lista={primeiros.dados || []} experimental={experimental} onMudou={onMudou} /></div>
+    </>
   );
 }

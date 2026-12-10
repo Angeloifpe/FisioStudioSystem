@@ -9,8 +9,6 @@ import { fmtDataBR } from "../../utils/datas";
 // ===========================================================================
 export const ABAS_ADMIN = [
   { key: "painel", label: "Painel", href: "#/admin", icon: <Icon.Home /> },
-  { key: "atendimentos", label: "Atendimentos", curto: "Atendim.", href: "#/admin/atendimentos", icon: <Icon.Clock /> },
-  { key: "pedidos", label: "Pedidos", href: "#/admin/pedidos", icon: <Icon.Inbox /> },
   { key: "pacientes", label: "Pacientes", href: "#/admin/pacientes", icon: <Icon.User /> },
   { key: "agenda", label: "Agenda", href: "#/admin/agenda", icon: <Icon.Calendar /> },
   // Documentos (evolução, contratos e termos); no Figma a aba se chama "Evolução" na web e "Docs" no celular
