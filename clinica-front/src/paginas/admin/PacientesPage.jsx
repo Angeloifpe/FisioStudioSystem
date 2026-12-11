@@ -76,13 +76,14 @@ export function TabelaPrimeiros({ carregando, lista, experimental, onMudou }) {
   const { toast } = useApp();
   const [mudando, setMudando] = useState(null);
   const [naoPago, setNaoPago] = useState(null);
+  const [escolhendo, setEscolhendo] = useState(null); // id com as opções Pago / Não pago abertas
   const pago = (a) => !!(a.pagamento_confirmado_em || a.pago_em);
   async function marcarPago(a) {
     setMudando(a.id);
     try {
       await POST(`/agendamentos/${a.id}/confirmar-pagamento`);
       toast(`${a.nome_completo}: pago. O horário entra em Atendimentos e fica confirmado para o paciente.`);
-      carregando.recarregar(); onMudou && onMudou();
+      setEscolhendo(null); carregando.recarregar(); onMudou && onMudou();
     } catch (x) { toast(x.message, true); } finally { setMudando(null); }
   }
   return (
@@ -92,23 +93,32 @@ export function TabelaPrimeiros({ carregando, lista, experimental, onMudou }) {
       {carregando.dados && lista.length === 0 && <Vazio>{experimental ? "Nenhuma aula experimental marcada." : "Nenhuma avaliação de fisioterapia marcada."}</Vazio>}
       {lista.length > 0 && (
         <table className="table">
-          <thead><tr><th>Nome</th><th>{experimental ? "Aula experimental" : "Avaliação"}</th><th>Pagamento</th><th>Telefone</th><th></th></tr></thead>
+          <thead><tr><th>Nome</th><th>{experimental ? "Aula experimental" : "Avaliação"}</th><th>Pagamento</th><th>Telefone</th></tr></thead>
           <tbody>
             {lista.map((a) => (
               <tr key={a.id} className="clickable" onClick={() => ir(`#/admin/pacientes/${a.paciente_id}`)}>
                 <td data-label="Nome" style={{ fontWeight: 600 }}>{a.nome_completo}<div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{a.email}</div></td>
                 <td data-label={experimental ? "Aula experimental" : "Avaliação"}>{fmtDiaCurto(a.inicio)} às {fmtHora(a.inicio)}</td>
-                <td data-label="Pagamento">
-                  {pago(a) ? <Chip color="verde">Pago{a.pagamento_escolhido === "PIX" ? " (Pix)" : ""}</Chip> : <Chip color="amarelo">Não pago</Chip>}
-                  {!pago(a) && a.pagamento_escolhido && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{a.pagamento_escolhido === "PIX" ? "Pix: conferir o comprovante" : "Vai pagar na clínica"}</div>}
-                </td>
-                <td data-label="Telefone">{fmtTel(a.telefone)}</td>
-                <td data-label="" onClick={(e) => e.stopPropagation()}>
-                  <div className="ag-acoes" style={{ flexWrap: "nowrap" }}>
-                    {!pago(a) && <Button size="sm" carregando={mudando === a.id} onClick={() => marcarPago(a)}>Marcar como pago</Button>}
-                    <Button size="sm" variant="danger-outline" onClick={() => setNaoPago(a)}>Marcar como não pago</Button>
+                <td data-label="Pagamento" onClick={(e) => e.stopPropagation()}>
+                  {/* Registrar pagamento abre Pago / Não pago; pago, mostra o status e Alterar */}
+                  <div className="pagto-cel">
+                    {escolhendo === a.id ? (
+                      <div className="presenca-opcoes" role="group" aria-label="Registrar pagamento">
+                        {!pago(a) && <button type="button" className="acao-presenca" disabled={mudando === a.id} onClick={() => marcarPago(a)}><span aria-hidden="true">✓</span>Pago</button>}
+                        <button type="button" className="acao-presenca falta" onClick={() => { setEscolhendo(null); setNaoPago(a); }}><span aria-hidden="true">✕</span>Não pago</button>
+                        <Button size="sm" variant="text" onClick={() => setEscolhendo(null)}>Voltar</Button>
+                      </div>
+                    ) : pago(a) ? (
+                      <><Chip color="verde">Pago{a.pagamento_escolhido === "PIX" ? " (Pix)" : ""}</Chip><Button size="sm" variant="text" onClick={() => setEscolhendo(a.id)}>Alterar</Button></>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="text" onClick={() => setEscolhendo(a.id)}>Registrar pagamento</Button>
+                        {a.pagamento_escolhido && <span className="muted pagto-forma">{a.pagamento_escolhido === "PIX" ? "Pix: conferir o comprovante" : "Vai pagar na clínica"}</span>}
+                      </>
+                    )}
                   </div>
                 </td>
+                <td data-label="Telefone">{fmtTel(a.telefone)}</td>
               </tr>
             ))}
           </tbody>

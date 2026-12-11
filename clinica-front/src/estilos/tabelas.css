@@ -195,3 +195,9 @@ html::-webkit-scrollbar-track{background:#f5edf2;}
 .atend-status .btn-text{font-size:13px;padding:2px 0;}
 .presenca-opcoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
 .acao-presenca:disabled{opacity:.5;cursor:default;}
+
+/* Coluna Pagamento: Registrar pagamento abre Pago / Não pago; pago, mostra o status e Alterar */
+.pagto-cel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+.pagto-cel .btn-text{font-size:13px;padding:2px 0;}
+.pagto-cel .pagto-forma{font-size:12px;flex-basis:100%;}
+@media (max-width:760px){ .pagto-cel{justify-content:flex-end;} .pagto-cel .pagto-forma{text-align:right;} }
