@@ -3,7 +3,7 @@ import { SeletorDia } from "../../componentes/agendamento";
 import { Button, Carregando, Chip, ErroBox, ModChip, Vazio } from "../../componentes/basicos";
 import { useCarregar } from "../../hooks/useCarregar";
 import { AgendarPeloAdminModal } from "./modais/agendamento";
-import { StatusAtendimento, useAcoesAtendimento } from "./AcoesAtendimento";
+import { useAcoesAtendimento } from "./AcoesAtendimento";
 import { GET, qs } from "../../servicos/api";
 import { nomeAvaliacao } from "../../utils/constantes";
 import { fmtHora } from "../../utils/datas";
@@ -29,7 +29,7 @@ export function AtendimentosDia({ dia, onMudarDia, onMudou }) {
     g.itens.push(a);
   }
 
-  const { acoes, evolucaoCol, modal: modalEvolucao } = useAcoesAtendimento(recarregar);
+  const { statusCol, evolucaoCol, modal: modalEvolucao } = useAcoesAtendimento(recarregar);
 
   // Cor alternada linha a linha, contínua entre os horários
   const ordem = new Map(grupos.flatMap((g) => g.itens).map((a, i) => [a.id, i]));
@@ -47,12 +47,12 @@ export function AtendimentosDia({ dia, onMudarDia, onMudou }) {
         {lista.dados && itens.length === 0 && <Vazio>Nenhum atendimento neste dia.</Vazio>}
         {grupos.length > 0 && (
           <div className="atend-tabela">
-            <div className="atend-cab" aria-hidden="true"><span>Horário</span><span>Paciente</span><span>Atendimento</span><span>Status</span><span>Evolução</span><span>Ações</span></div>
+            <div className="atend-cab" aria-hidden="true"><span>Horário</span><span>Paciente</span><span>Atendimento</span><span>Status</span><span>Evolução</span></div>
             {grupos.map((g) => (
               <div key={g.hora} className="hora-grupo atend-grupo">
                 <div className="hora-rotulo">{g.hora}<span className="muted">até {g.ate}</span></div>
                 <div className="hora-pacientes">
-                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} alternada={ordem.get(a.id) % 2 === 1} acoes={acoes} evolucaoCol={evolucaoCol} />)}
+                  {g.itens.map((a) => <LinhaAtendimento key={a.id} a={a} alternada={ordem.get(a.id) % 2 === 1} statusCol={statusCol} evolucaoCol={evolucaoCol} />)}
                 </div>
               </div>
             ))}
@@ -66,7 +66,7 @@ export function AtendimentosDia({ dia, onMudarDia, onMudou }) {
 }
 
 /** Uma linha da tabela. Status: Compareceu ou Faltou (o que a clínica marcou). */
-function LinhaAtendimento({ a, alternada, acoes, evolucaoCol }) {
+function LinhaAtendimento({ a, alternada, statusCol, evolucaoCol }) {
   const cancelado = a.status === "CANCELADO" || a.status === "CANCELAMENTO_SOLICITADO";
   return (
     <div className={`atend-linha ${cancelado ? "cancelada" : ""} ${alternada ? "alternada" : ""}`}>
@@ -79,9 +79,8 @@ function LinhaAtendimento({ a, alternada, acoes, evolucaoCol }) {
         {a.reposicao_de && <Chip color="roxo">Remarcação</Chip>}
         {a.fixo_id && <Chip color="roxo">Fixo</Chip>}
       </div>
-      <div className="hora-status">{a.status === "REALIZADO" || a.status === "FALTA" ? <StatusAtendimento a={a} /> : <span className="muted">—</span>}</div>
+      {statusCol(a)}
       {evolucaoCol(a)}
-      {acoes(a)}
     </div>
   );
 }
